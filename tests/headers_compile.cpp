@@ -13,6 +13,7 @@
 /// include/SHiP/.clang-tidy unchecked for exactly the classes that carry the
 /// most renamed members. Add new headers here as they appear.
 #include "SHiP/EventHeader.hpp"
+#include "SHiP/JobProvenance.hpp"
 #include "SHiP/MCParticle.hpp"
 #include "SHiP/QuantityView.hpp"
 #include "SHiP/RecHit.hpp"
@@ -28,3 +29,4 @@
 #include "SHiP/detectors/TimeDetHit.hpp"
 #include "SHiP/detectors/UBTHit.hpp"
 #include "SHiP/detectors/detector_id.hpp"
+#include "SHiP/io/Provenance.hpp"

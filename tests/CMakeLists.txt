@@ -26,6 +26,15 @@ target_link_libraries(
 )
 add_test(NAME rntuple_io COMMAND test_rntuple_io)
 
+# Provenance records: write next to a parallel-written event RNTuple, read
+# back, merge as hadd does, and refuse mismatched schemas.
+add_executable(test_provenance test_provenance.cpp)
+target_link_libraries(
+    test_provenance
+    PRIVATE SHiP::DataModelIO ROOT::Core ROOT::RIO ROOT::ROOTNTuple
+)
+add_test(NAME provenance COMMAND test_provenance)
+
 # Units and quantity views are headers-only: no dictionary, no ROOT.
 add_executable(test_units test_units.cpp)
 target_link_libraries(test_units PRIVATE SHiP::Units)
@@ -42,7 +51,10 @@ add_test(NAME mc_mothers COMMAND test_mc_mothers)
 # headers no other test includes into compile_commands.json, which is the only
 # way clang-tidy reaches them - see the comment in headers_compile.cpp.
 add_library(headers_compile OBJECT headers_compile.cpp)
-target_link_libraries(headers_compile PRIVATE SHiPDataModel SHiP::Units)
+target_link_libraries(
+    headers_compile
+    PRIVATE SHiPDataModel SHiP::DataModelIO SHiP::Units
+)
 
 # --- Backward-compatibility suite (see data/README.md) ---
 
