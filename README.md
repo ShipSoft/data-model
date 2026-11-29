@@ -21,16 +21,7 @@ All classes are plain structs with default member initialisers, suitable for ROO
 
 ## Job provenance
 
-`SHiP/JobProvenance.hpp` describes how one job made an output file: job UUID, parent jobs, producer, software versions, configuration, seeds, external files with their MD5, event counts, PoT and sums of weights. The `SHiP::DataModelIO` library (`SHiP/io/Provenance.hpp`) writes it next to the event data as two RNTuples:
-
-- `provenance`: one entry per job that wrote the file;
-- `provenance_ancestors`: the records of every upstream job, copied from the inputs with `SHiP::io::add_input`, so the file keeps its history.
-
-Call `SHiP::io::write_provenance` after the event data is committed and its writer destroyed, and read it back with `SHiP::io::read_provenance`.
-
-`hadd` keeps one entry per input file, so per-file quantities must be summed over the entries (`SHiP::io::sum_counts`). Never read them from a single entry. Files whose records have different schema versions should not be merged with `hadd`: the default merging mode then drops or refuses fields, and `read_provenance` reports such a file as an error instead of returning defaults.
-
-The records are flat fields of standard types, so RDataFrame and uproot read them without this package, except the two `std::optional` fields (`n_events_requested`, `pot`), which RDataFrame cannot read.
+`SHiP/JobProvenance.hpp` describes how one job made an output file: job UUID, parent jobs, producer, software versions, configuration, seeds, external files with their MD5, event counts, PoT and sums of weights. The `SHiP::DataModelIO` library (`SHiP/io/Provenance.hpp`) writes it next to the event data and reads it back. `hadd` keeps one record per input, so sum per-file quantities over the records with `SHiP::io::sum_counts`. See [`docs/provenance.md`](docs/provenance.md) for the layout, merging, schema versions and the planned move to RNTuple attributes.
 
 ## Building
 
