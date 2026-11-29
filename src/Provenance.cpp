@@ -12,9 +12,9 @@
 #include <ROOT/RNTupleWriter.hxx>
 #include <ROOT/RVersion.hxx>
 #include <algorithm>
-#include <array>
+#include <chrono>
 #include <cstddef>
-#include <ctime>
+#include <format>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -139,26 +139,15 @@ std::unique_ptr<TFile> open_file(std::string const& path, char const* mode) {
   return file;
 }
 
-// The current time as ISO 8601 UTC, e.g. "2026-11-28T10:00:00Z". Not built
-// with <format>: its chrono support needs a newer libstdc++ at link time than
-// some consumers' compilers ship, and every consumer links this library.
-std::string utc_now() {
-  std::time_t const now = std::time(nullptr);
-  std::tm utc{};
-  gmtime_r(&now, &utc);
-  std::array<char, 32> buffer{};
-  auto const length =
-      std::strftime(buffer.data(), buffer.size(), "%Y-%m-%dT%H:%M:%SZ", &utc);
-  return {buffer.data(), length};
-}
-
 }  // namespace
 
 JobProvenance make_job_provenance(std::string producer) {
   JobProvenance job;
   job.job_uuid = TUUID{}.AsString();
   job.producer = std::move(producer);
-  job.created_utc = utc_now();
+  job.created_utc =
+      std::format("{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(
+                                   std::chrono::system_clock::now()));
   if (gSystem != nullptr) {
     job.host = gSystem->HostName();
   }
