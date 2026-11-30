@@ -213,7 +213,6 @@ std::vector<Fit> makeTrackFitResults(int offset) {
     field::q_over_p(f) = -0.03125 * (1 + i + offset);
     f.phi = 0.25 + i;
     f.theta = 0.0625 + i + offset;
-    f.time = 17.375 + i;
     field::ref_loc(f) = {1.25 + i + offset, -3.5 + i, 2500.75 + i};
     // The vectors differ in length between members and between elements, so a
     // swapped or truncated vector cannot pass for the right one.
@@ -222,10 +221,17 @@ std::vector<Fit> makeTrackFitResults(int offset) {
       field::input_measurements_y(f).push_back(-10.25 + m);
       field::fitted_measurements_x(f).push_back(10.625 + m + offset);
       field::fitted_measurements_y(f).push_back(-10.125 + m);
+      if constexpr (requires { f.fitted_measurements_t; }) {  // added in v0.7.0
+        f.input_measurements_t.push_back(17.375 + m);
+        f.fitted_measurements_t.push_back(17.5 + m + offset);
+      }
     }
     for (int m = 0; m < 1 + i; ++m) {
       field::residuals_x(f).push_back(-0.125 + m);
       field::residuals_y(f).push_back((0.0625 * (m + 1)) + offset);
+      if constexpr (requires { f.residuals_t; }) {  // added in v0.7.0
+        f.residuals_t.push_back(-0.0625 * (m + 1));
+      }
     }
     v.push_back(f);
   }

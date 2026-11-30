@@ -24,9 +24,11 @@ namespace {
 // Neither class defines operator==, so compare member by member here.
 auto members(SHiP::TrackFitResult const& f) {
   return std::tie(f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi,
-                  f.theta, f.time, f.ref_loc, f.input_measurements_x,
-                  f.input_measurements_y, f.fitted_measurements_x,
-                  f.fitted_measurements_y, f.residuals_x, f.residuals_y);
+                  f.theta, f.ref_loc, f.input_measurements_x,
+                  f.input_measurements_y, f.input_measurements_t,
+                  f.fitted_measurements_x, f.fitted_measurements_y,
+                  f.fitted_measurements_t, f.residuals_x, f.residuals_y,
+                  f.residuals_t);
 }
 
 bool same(std::vector<SHiP::TrackFitResult> const& a,
@@ -55,6 +57,19 @@ bool same(std::vector<SHiP::UBTHit> const& a,
   return true;
 }
 
+// The fixture was written by v0.5.0: members added since then must read back
+// default-initialized, so mask them out of the expected values (as the mask
+// table in test_read_reference.cpp does for the reference files).
+void maskToFixture(std::vector<SHiP::TrackFitResult>& fits) {
+  for (auto& f : fits) {  // added in v0.7.0
+    f.input_measurements_t.clear();
+    f.fitted_measurements_t.clear();
+    f.residuals_t.clear();
+  }
+}
+
+void maskToFixture(std::vector<SHiP::UBTHit>& /*hits*/) {}
+
 template <typename T>
 bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
                   std::vector<T> (*make)(int)) {
@@ -63,9 +78,11 @@ bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
   bool ok = true;
   for (int i = 0; i < SHiP::ref::kEntries; ++i) {
     reader.LoadEntry(i);
+    auto expected = make(i);
+    maskToFixture(expected);
     ok &= SHiP::test::check(
         std::string(field) + " (entry " + std::to_string(i) + ")", true,
-        same(make(i), *value));
+        same(expected, *value));
   }
   return ok;
 }

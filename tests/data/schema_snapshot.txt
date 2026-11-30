@@ -53,7 +53,7 @@ class SHiP::StrawTubesHit version=3 checksum=0x9be8a1a8
   SHiP::RecHit rec_hit
 class SHiP::CaloHit version=3 checksum=0x7d61acd
   SHiP::RecHit rec_hit
-class SHiP::TrackFitResult version=3 checksum=0x708759d7
+class SHiP::TrackFitResult version=4 checksum=0xed131d6e
   int n_meas
   int fit_status
   double chi2
@@ -61,14 +61,16 @@ class SHiP::TrackFitResult version=3 checksum=0x708759d7
   double q_over_p
   double phi
   double theta
-  double time
   array<double,3> ref_loc
   vector<double> input_measurements_x
   vector<double> input_measurements_y
+  vector<double> input_measurements_t
   vector<double> fitted_measurements_x
   vector<double> fitted_measurements_y
+  vector<double> fitted_measurements_t
   vector<double> residuals_x
   vector<double> residuals_y
+  vector<double> residuals_t
 class SHiP::RecParticle version=3 checksum=0xc908f3a0
   int track_id
   int parent_id
@@ -221,7 +223,7 @@ SHiP__CaloHit : SHiP::CaloHit (typever=3, checksum=0x7d61acd)
     energy_deposit : double (typever=0)
     time : double (typever=0)
     path_length : double (typever=0)
-SHiP__TrackFitResult : SHiP::TrackFitResult (typever=3, checksum=0x708759d7)
+SHiP__TrackFitResult : SHiP::TrackFitResult (typever=4, checksum=0xed131d6e)
   n_meas : std::int32_t (typever=0)
   fit_status : std::int32_t (typever=0)
   chi2 : double (typever=0)
@@ -229,20 +231,25 @@ SHiP__TrackFitResult : SHiP::TrackFitResult (typever=3, checksum=0x708759d7)
   q_over_p : double (typever=0)
   phi : double (typever=0)
   theta : double (typever=0)
-  time : double (typever=0)
   ref_loc : std::array<double,3> (typever=0)
     _0 : double (typever=0)
   input_measurements_x : std::vector<double> (typever=0)
     _0 : double (typever=0)
   input_measurements_y : std::vector<double> (typever=0)
     _0 : double (typever=0)
+  input_measurements_t : std::vector<double> (typever=0)
+    _0 : double (typever=0)
   fitted_measurements_x : std::vector<double> (typever=0)
     _0 : double (typever=0)
   fitted_measurements_y : std::vector<double> (typever=0)
     _0 : double (typever=0)
+  fitted_measurements_t : std::vector<double> (typever=0)
+    _0 : double (typever=0)
   residuals_x : std::vector<double> (typever=0)
     _0 : double (typever=0)
   residuals_y : std::vector<double> (typever=0)
+    _0 : double (typever=0)
+  residuals_t : std::vector<double> (typever=0)
     _0 : double (typever=0)
 SHiP__RecParticle : SHiP::RecParticle (typever=3, checksum=0xc908f3a0)
   track_id : std::int32_t (typever=0)

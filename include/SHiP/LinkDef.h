@@ -109,9 +109,11 @@
 #pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[4230172364]" source="" target="" code="{ Fatal(\"SHiP::CaloHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
 
 // Reconstruction
-#pragma link C++ options=version(3) class SHiP::TrackFitResult+;
+#pragma link C++ options=version(4) class SHiP::TrackFitResult+;
 #pragma link C++ class std::vector<SHiP::TrackFitResult>+;
-// TrackFitResult layout eras: v0.3.0-v0.5.0 = 3517659236 (0xd1ab3864)
+// TrackFitResult layout eras: v0.3.0-v0.5.0 = 3517659236 (0xd1ab3864),
+// v0.6.0 = 1887918551 (0x708759d7, version 3; read without a rule: `time`
+// is dropped and the `*_t` vectors added in v0.7.0 read back empty)
 #pragma read sourceClass="SHiP::TrackFitResult" targetClass="SHiP::TrackFitResult" checksum="[3517659236]" source="std::int32_t nMeas; std::int32_t fitStatus; double qoverp; std::array<double,3> refLoc; std::vector<double> inputMeasurementsX; std::vector<double> inputMeasurementsY; std::vector<double> fittedMeasurementsX; std::vector<double> fittedMeasurementsY; std::vector<double> residualsX; std::vector<double> residualsY" target="n_meas,fit_status,q_over_p,ref_loc,input_measurements_x,input_measurements_y,fitted_measurements_x,fitted_measurements_y,residuals_x,residuals_y" code="{ n_meas = onfile.nMeas; fit_status = onfile.fitStatus; q_over_p = onfile.qoverp; ref_loc = onfile.refLoc; input_measurements_x = onfile.inputMeasurementsX; input_measurements_y = onfile.inputMeasurementsY; fitted_measurements_x = onfile.fittedMeasurementsX; fitted_measurements_y = onfile.fittedMeasurementsY; residuals_x = onfile.residualsX; residuals_y = onfile.residualsY; }"
 #pragma link C++ options=version(3) class SHiP::RecParticle+;
 #pragma link C++ class std::vector<SHiP::RecParticle>+;

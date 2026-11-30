@@ -15,13 +15,15 @@ struct TrackFitResult {
   double q_over_p{0};
   double phi{0};
   double theta{0};
-  double time{0};
   std::array<double, 3> ref_loc{0, 0, 0};
   std::vector<double> input_measurements_x{};
   std::vector<double> input_measurements_y{};
+  std::vector<double> input_measurements_t{};
   std::vector<double> fitted_measurements_x{};
   std::vector<double> fitted_measurements_y{};
+  std::vector<double> fitted_measurements_t{};
   std::vector<double> residuals_x{};
   std::vector<double> residuals_y{};
+  std::vector<double> residuals_t{};
 };
 }  // namespace SHiP
