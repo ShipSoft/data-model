@@ -23,12 +23,11 @@ namespace {
 
 // Neither class defines operator==, so compare member by member here.
 auto members(SHiP::TrackFitResult const& f) {
-  return std::tie(f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi,
-                  f.theta, f.ref_loc, f.input_measurements_x,
-                  f.input_measurements_y, f.input_measurements_t,
-                  f.fitted_measurements_x, f.fitted_measurements_y,
-                  f.fitted_measurements_t, f.residuals_x, f.residuals_y,
-                  f.residuals_t);
+  return std::tie(
+      f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi, f.theta,
+      f.ref_loc, f.input_measurements_x, f.input_measurements_y,
+      f.input_measurements_t, f.fitted_measurements_x, f.fitted_measurements_y,
+      f.fitted_measurements_t, f.residuals_x, f.residuals_y, f.residuals_t);
 }
 
 bool same(std::vector<SHiP::TrackFitResult> const& a,
