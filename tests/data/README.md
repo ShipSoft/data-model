@@ -49,6 +49,12 @@ reference files. `compat_read_reco_trackfits_v0.5.0` and
 `compat_read_reco_wrappers_v0.5.0` read one RNTuple each, so a failure in
 one class cannot hide the result for the other.
 
+The fixture only shows that members added after v0.5.0 read back empty. The
+round-trip tests `roundtrip_reco_trackfits` and `roundtrip_reco_wrappers`
+check them with values: `write_reco_current` writes the recipe with the
+current build to `build/tests/reco_current.root` (not committed), and the
+same reader reads it back with nothing masked.
+
 Since v0.5.0 every persistent class carries an explicit version, declared in
 `include/SHiP/LinkDef.h` as `options=version(N)` (required for RNTuple I/O
 customization rules, [root-project/root#23146]) — bump it together with any
