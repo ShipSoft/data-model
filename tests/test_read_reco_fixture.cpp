@@ -1,6 +1,7 @@
 /// Backward-compatibility test for the frozen reconstruction fixture: read one
 /// RNTuple of it (`trackfits` or `wrappers`) with the current library and
-/// compare against the recipe in reference_values.hpp. See
+/// compare against the recipe in reference_values.hpp. With `current`, read a
+/// file this build wrote instead (the round-trip tests). See
 /// tests/data/README.md.
 #include <cstddef>
 #include <cstdlib>
@@ -24,7 +25,7 @@ namespace {
 // Neither class defines operator==, so compare member by member here.
 auto members(SHiP::TrackFitResult const& f) {
   return std::tie(
-      f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi, f.theta,
+      f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi, f.theta, f.time,
       f.ref_loc, f.input_measurements_x, f.input_measurements_y,
       f.input_measurements_t, f.fitted_measurements_x, f.fitted_measurements_y,
       f.fitted_measurements_t, f.residuals_x, f.residuals_y, f.residuals_t);
@@ -71,14 +72,16 @@ void maskToFixture(std::vector<SHiP::UBTHit>& /*hits*/) {}
 
 template <typename T>
 bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
-                  std::vector<T> (*make)(int)) {
+                  std::vector<T> (*make)(int), bool current) {
   auto const value =
       reader.GetModel().GetDefaultEntry().GetPtr<std::vector<T>>(field);
   bool ok = true;
   for (int i = 0; i < SHiP::ref::kEntries; ++i) {
     reader.LoadEntry(i);
     auto expected = make(i);
-    maskToFixture(expected);
+    if (!current) {
+      maskToFixture(expected);
+    }
     ok &= SHiP::test::check(
         std::string(field) + " (entry " + std::to_string(i) + ")", true,
         same(expected, *value));
@@ -89,13 +92,20 @@ bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
 }  // namespace
 
 int main(int argc, char* const* argv) {
-  if (argc != 3) {
+  if (argc != 3 && argc != 4) {
     std::cerr << "usage: test_read_reco_fixture <fixture.root> "
-                 "<trackfits|wrappers>\n";
+                 "<trackfits|wrappers> [current]\n";
     return 64;
   }
   std::string const file = argv[1];
   std::string const ntuple = argv[2];
+  // `current`: the file was written by this build (the round-trip tests), so
+  // every member must read back with its value — nothing is masked.
+  bool const current = argc == 4 && std::string(argv[3]) == "current";
+  if (argc == 4 && !current) {
+    std::cerr << "FAIL: unknown option '" << argv[3] << "'\n";
+    return 64;
+  }
   if (ntuple != "trackfits" && ntuple != "wrappers") {
     std::cerr << "FAIL: unknown RNTuple '" << ntuple << "'\n";
     return 64;
@@ -137,11 +147,11 @@ int main(int argc, char* const* argv) {
     return 1;
   }
 
-  bool const ok =
-      ntuple == "trackfits"
-          ? checkEntries(*reader, "trackFitResults",
-                         &SHiP::ref::makeTrackFitResults<>)
-          : checkEntries(*reader, "ubtHits", &SHiP::ref::makeUBTHits<>);
+  bool const ok = ntuple == "trackfits"
+                      ? checkEntries(*reader, "trackFitResults",
+                                     &SHiP::ref::makeTrackFitResults<>, current)
+                      : checkEntries(*reader, "ubtHits",
+                                     &SHiP::ref::makeUBTHits<>, current);
   std::cout << (ok ? "Compatibility read passed"
                    : "Compatibility read FAILED (see tests/data/README.md)")
             << " for " << ntuple << '\n';

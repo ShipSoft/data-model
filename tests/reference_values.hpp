@@ -213,6 +213,7 @@ std::vector<Fit> makeTrackFitResults(int offset) {
     field::q_over_p(f) = -0.03125 * (1 + i + offset);
     f.phi = 0.25 + i;
     f.theta = 0.0625 + i + offset;
+    f.time = 17.375 + i;
     field::ref_loc(f) = {1.25 + i + offset, -3.5 + i, 2500.75 + i};
     // The vectors differ in length between members and between elements, so a
     // swapped or truncated vector cannot pass for the right one.
