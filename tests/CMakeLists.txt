@@ -106,6 +106,23 @@ set_tests_properties(
             "Fatal in <SHiP::UBTHit>: camelCase recHit data \\(data-model <= v0\\.5\\.0\\) cannot be read into rec_hit"
 )
 
+# Round trip of the current layout: write the recipe with this build, then
+# read it back with nothing masked, so members added since v0.5.0 (e.g. the
+# TrackFitResult time vectors) are checked with values, not only as empty.
+set(reco_current ${CMAKE_CURRENT_BINARY_DIR}/reco_current.root)
+add_test(NAME write_reco_current COMMAND write_reco_fixture ${reco_current})
+set_tests_properties(write_reco_current PROPERTIES FIXTURES_SETUP reco_current)
+foreach(ntuple IN ITEMS trackfits wrappers)
+    add_test(
+        NAME roundtrip_reco_${ntuple}
+        COMMAND test_read_reco_fixture ${reco_current} ${ntuple} current
+    )
+    set_tests_properties(
+        roundtrip_reco_${ntuple}
+        PROPERTIES FIXTURES_REQUIRED reco_current
+    )
+endforeach()
+
 # The snapshot tool needs the list of dictionary classes; derive it from
 # LinkDef.h so newly linked classes enter the snapshot automatically.
 #
