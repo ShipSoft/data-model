@@ -20,6 +20,10 @@ Event data model for the SHiP experiment, providing C++ data classes with ROOT d
 
 All classes are plain structs with default member initialisers, suitable for ROOT I/O via RNTuple or TTree.
 
+## Job provenance
+
+`SHiP/JobProvenance.hpp` describes how one job made an output file: job UUID, parent jobs, producer, software versions, configuration, seeds, external files with their MD5, event counts, PoT and sums of weights. The `SHiP::DataModelIO` library (`SHiP/io/Provenance.hpp`) writes it next to the event data and reads it back. `hadd` keeps one record per input, so sum per-file quantities over the records with `SHiP::io::sum_counts`. See [`docs/provenance.md`](docs/provenance.md) for the layout, merging, schema versions and the planned move to RNTuple attributes.
+
 ## Building
 
 ```bash
@@ -38,6 +42,8 @@ Downstream packages consume this via CMake:
 ```cmake
 find_package(SHiPDataModel REQUIRED)
 target_link_libraries(your_target PRIVATE SHiP::DataModel)
+# For job provenance I/O:
+target_link_libraries(your_target PRIVATE SHiP::DataModelIO)
 ```
 
 ## Backward compatibility

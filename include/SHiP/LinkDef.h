@@ -54,6 +54,13 @@
 #pragma link off all classes;
 #pragma link off all functions;
 
+// Job provenance (SHiP/JobProvenance.hpp, written by SHiP::DataModelIO). The
+// record itself has no dictionary entry: it is written as flat fields of
+// standard types. RNTuple needs a collection proxy for its map fields,
+// though, and only a dictionary provides one in compiled code.
+#pragma link C++ class std::map<std::string, std::string>+;
+#pragma link C++ class std::map<std::string, std::uint64_t>+;
+
 // Event metadata
 #pragma link C++ options=version(2) class SHiP::EventHeader+;
 

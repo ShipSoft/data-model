@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(ROOT REQUIRED COMPONENTS Core RIO)
+find_package(ROOT REQUIRED COMPONENTS Core RIO ROOTNTuple)
 find_package(mp-units 2.5 CONFIG REQUIRED)
 
 add_library(SHiPDataModel SHARED)
@@ -19,6 +19,7 @@ target_sources(
             BASE_DIRS include
             FILES
                 include/SHiP/EventHeader.hpp
+                include/SHiP/JobProvenance.hpp
                 include/SHiP/MCParticle.hpp
                 include/SHiP/SimHit.hpp
                 include/SHiP/SimParticle.hpp
@@ -60,9 +61,42 @@ target_link_libraries(SHiPUnits INTERFACE mp-units::mp-units)
 # comparisons), matching what mp-units already requires.
 target_compile_features(SHiPUnits INTERFACE cxx_std_20)
 
+# Provenance I/O (SHiP/io/Provenance.hpp). A compiled library of its own, so
+# that SHiP::DataModel stays free of RNTuple and consumers that only stream
+# the data classes do not link it. JobProvenance itself is ROOT-free and is
+# written as flat fields of standard types, so it has no dictionary entry.
+add_library(SHiPDataModelIO SHARED src/Provenance.cpp)
+set_target_properties(SHiPDataModelIO PROPERTIES EXPORT_NAME DataModelIO)
+add_library(SHiP::DataModelIO ALIAS SHiPDataModelIO)
+target_sources(
+    SHiPDataModelIO
+    PUBLIC
+        FILE_SET headers
+            TYPE HEADERS
+            BASE_DIRS include
+            FILES include/SHiP/io/Provenance.hpp
+)
+target_link_libraries(
+    SHiPDataModelIO
+    PUBLIC SHiPDataModel
+    PRIVATE ROOT::Core ROOT::RIO ROOT::ROOTNTuple
+)
+target_compile_definitions(
+    SHiPDataModelIO
+    PRIVATE SHIP_DATAMODEL_VERSION="${PROJECT_VERSION}"
+)
+# The map fields of JobProvenance need the std::map dictionary entries in
+# libSHiPDataModel, but no symbol from it is referenced, so --as-needed would
+# drop the DT_NEEDED entry and the maps would have no collection proxy at run
+# time (ROOT aborts in TGenCollectionProxy). Keep the entry.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(SHiPDataModelIO PRIVATE "LINKER:--no-as-needed")
+endif()
+
 root_generate_dictionary(
   G__SHiPDataModel
   SHiP/EventHeader.hpp
+  SHiP/JobProvenance.hpp
   SHiP/MCParticle.hpp
   SHiP/SimHit.hpp
   SHiP/SimParticle.hpp
@@ -115,7 +149,7 @@ endif()
 include(GNUInstallDirs)
 
 install(
-    TARGETS SHiPDataModel
+    TARGETS SHiPDataModel SHiPDataModelIO
     EXPORT SHiPDataModelTargets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
