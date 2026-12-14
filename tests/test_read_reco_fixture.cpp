@@ -102,9 +102,7 @@ int main(int argc, char* const* argv) {
   }
 
   // Turn a Fatal ROOT error into an ordinary failed test instead of an abort,
-  // as in test_read_reference.cpp. compat_read_reco_wrappers_v0.5.0 passes on
-  // the Fatal message itself (PASS_REGULAR_EXPRESSION), which only works if
-  // the process exits instead of aborting.
+  // as in test_read_reference.cpp.
   SetErrorHandler(
       +[](int level, Bool_t, char const* location, char const* message) {
         DefaultErrorHandler(level, kFALSE, location, message);

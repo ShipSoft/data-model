@@ -20,7 +20,7 @@ Event data model for the SHiP experiment, providing C++ data classes with ROOT d
 | `SHiP/SimResult.hpp` | `SHiP::SimResult` | Simulation |
 | `SHiP/RecParticle.hpp` | `SHiP::RecParticle` | Reconstruction |
 
-All classes are plain structs with default member initialisers, suitable for ROOT I/O via RNTuple or TTree.
+All classes are plain structs with default member initialisers. Store them with RNTuple. TTree is not supported: the I/O rules that keep older files readable are only tested on RNTuple, and ROOT reads some of them wrongly through TTree (see `tests/data/README.md`).
 
 ## Job provenance
 

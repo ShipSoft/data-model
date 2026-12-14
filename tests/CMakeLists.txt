@@ -108,15 +108,8 @@ foreach(ntuple IN ITEMS trackfits wrappers)
         COMMAND test_read_reco_fixture ${reco_fixture} ${ntuple}
     )
 endforeach()
-# The wrappers' recHit -> rec_hit rename has no I/O rule, only one that stops
-# the read with a Fatal error (see include/SHiP/LinkDef.h). Require that exact
-# message: a read that silently returns default rec_hits must still fail here.
-set_tests_properties(
-    compat_read_reco_wrappers_v0.5.0
-    PROPERTIES
-        PASS_REGULAR_EXPRESSION
-            "Fatal in <SHiP::UBTHit>: camelCase recHit data \\(data-model <= v0\\.5\\.0\\) cannot be read into rec_hit"
-)
+# The wrappers test reads UBTHit through the recHit -> rec_hit rule and compares
+# every rec_hit member, so a read that returns default rec_hits fails here.
 
 # The CaloHit fixture: CaloHit as written by v0.6.0, before it gained its own
 # members. Kept apart from the reconstruction fixture (see data/README.md).
