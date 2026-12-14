@@ -51,8 +51,11 @@ class SHiP::TimeDetHit version=3 checksum=0x2c89187a
   SHiP::RecHit rec_hit
 class SHiP::StrawTubesHit version=3 checksum=0x9be8a1a8
   SHiP::RecHit rec_hit
-class SHiP::CaloHit version=3 checksum=0x7d61acd
+class SHiP::CaloHit version=4 checksum=0xfccf2ca9
   SHiP::RecHit rec_hit
+  int channel
+  double n_photoelectrons
+  int adc
 class SHiP::TrackFitResult version=3 checksum=0x708759d7
   int n_meas
   int fit_status
@@ -209,7 +212,7 @@ SHiP__StrawTubesHit : SHiP::StrawTubesHit (typever=3, checksum=0x9be8a1a8)
     energy_deposit : double (typever=0)
     time : double (typever=0)
     path_length : double (typever=0)
-SHiP__CaloHit : SHiP::CaloHit (typever=3, checksum=0x7d61acd)
+SHiP__CaloHit : SHiP::CaloHit (typever=4, checksum=0xfccf2ca9)
   rec_hit : SHiP::RecHit (typever=3, checksum=0xabd4d8e)
     detector_id : std::int32_t (typever=0)
     track_id : std::int32_t (typever=0)
@@ -221,6 +224,9 @@ SHiP__CaloHit : SHiP::CaloHit (typever=3, checksum=0x7d61acd)
     energy_deposit : double (typever=0)
     time : double (typever=0)
     path_length : double (typever=0)
+  channel : std::int32_t (typever=0)
+  n_photoelectrons : double (typever=0)
+  adc : std::int32_t (typever=0)
 SHiP__TrackFitResult : SHiP::TrackFitResult (typever=3, checksum=0x708759d7)
   n_meas : std::int32_t (typever=0)
   fit_status : std::int32_t (typever=0)

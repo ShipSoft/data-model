@@ -12,6 +12,7 @@
 #include "SHiP/SimHit.hpp"
 #include "SHiP/SimParticle.hpp"
 #include "SHiP/SimResult.hpp"
+#include "SHiP/detectors/CaloHit.hpp"
 
 namespace SHiP::test {
 
@@ -91,6 +92,20 @@ inline std::vector<RecParticle> makeRecParticles(int offset) {
 inline SimResult makeSimResult(int offset) {
   return {.hits = makeSimHits(offset + 5),
           .particles = makeSimParticles(offset + 5)};
+}
+
+/// Build CaloHits with distinctive non-default values in every member.
+inline std::vector<CaloHit> makeCaloHits(int offset) {
+  std::vector<CaloHit> v;
+  int i = 0;
+  for (auto const& sh : makeSimHits(offset + 3)) {
+    v.push_back({.rec_hit = from_sim_hit(sh),
+                 .channel = 300 + (11 * i) + offset,
+                 .n_photoelectrons = 12.5 + i + offset,
+                 .adc = 400 + (25 * i) + offset});
+    ++i;
+  }
+  return v;
 }
 
 /// Default comparison used by check(): any type with operator== works as-is.

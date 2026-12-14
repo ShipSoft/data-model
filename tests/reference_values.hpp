@@ -264,10 +264,17 @@ std::vector<Wrapper> makeUBTHits(int offset) {
 template <typename Wrapper = SHiP::CaloHit>
 std::vector<Wrapper> makeCaloHits(int offset) {
   std::vector<Wrapper> v;
+  int i = 0;
   for (auto const& u : makeUBTHits(offset + 1)) {
     Wrapper w;
     field::rec_hit(w) = field::rec_hit(u);
+    if constexpr (requires { w.channel; }) {  // added after v0.6.0
+      w.channel = 300 + (11 * i) + offset;
+      w.n_photoelectrons = 12.5 + i + offset;
+      w.adc = 400 + (25 * i) + offset;
+    }
     v.push_back(w);
+    ++i;
   }
   return v;
 }

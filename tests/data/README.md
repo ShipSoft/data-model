@@ -62,6 +62,8 @@ camelCase layout as version 2, and `MCParticle` as version 3 because it
 gained `mothers` in that release. The snake_case layout is version 3 for
 every class with a renamed member, and version 4 for `MCParticle`.
 `EventHeader` and `SimResult` had no member renamed and stay at version 2.
+`CaloHit` is version 4 since it gained `channel`, `n_photoelectrons` and
+`adc` after v0.6.0.
 
 [root-project/root#23146]: https://github.com/root-project/root/issues/23146
 
@@ -74,6 +76,16 @@ every class with a renamed member, and version 4 for `MCParticle`.
 files. `compat_read_calo_v0.6.0` reads it with `test_read_reco_fixture`. It
 is a file of its own rather than a third RNTuple in the reconstruction
 fixture, so that it could be frozen without rewriting that fixture.
+
+The members added after v0.6.0 are not in the file and must read back at the
+defaults of a fresh `CaloHit` (`channel` -1, the others 0). RNTuple reads a
+member missing on disk as zero, not as its default member initialiser, so a
+read rule in `LinkDef.h` sets them for the v0.6.0 layout; without it,
+`channel` would read back as 0. The recipe in `reference_values.hpp` gives
+them values (`channel = 300 + 11*i + offset`, `n_photoelectrons = 12.5 + i +
+offset`, `adc = 400 + 25*i + offset`; `rec_hit` comes from
+`makeSimHits(offset + 4)`), which the reader masks for this file. The
+`rntuple_io` and `ttree_io` round trips check them with values.
 
 ## When a compat test fails in your PR
 
