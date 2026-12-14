@@ -17,6 +17,7 @@
 #include "SHiP/SimHit.hpp"
 #include "SHiP/SimParticle.hpp"
 #include "SHiP/SimResult.hpp"
+#include "SHiP/detectors/CaloHit.hpp"
 #include "test_utils.hpp"
 
 namespace {
@@ -29,8 +30,9 @@ bool checkDictionaries() {
   for (auto const* name :
        {"SHiP::EventHeader", "SHiP::MCParticle", "SHiP::SimHit",
         "SHiP::SimParticle", "SHiP::SimResult", "SHiP::RecParticle",
-        "std::vector<SHiP::MCParticle>", "std::vector<SHiP::SimHit>",
-        "std::vector<SHiP::SimParticle>", "std::vector<SHiP::RecParticle>"}) {
+        "SHiP::CaloHit", "std::vector<SHiP::MCParticle>",
+        "std::vector<SHiP::SimHit>", "std::vector<SHiP::SimParticle>",
+        "std::vector<SHiP::RecParticle>", "std::vector<SHiP::CaloHit>"}) {
     if (TClass::GetClass(name) == nullptr) {
       std::cout << "dictionary for " << name
                 << ": FAIL (TClass::GetClass is null)\n";
@@ -56,6 +58,7 @@ bool writeFile() {
   std::vector<SHiP::SimParticle> simParticles;
   std::vector<SHiP::RecParticle> recParticles;
   SHiP::SimResult simResult;
+  std::vector<SHiP::CaloHit> caloHits;
 
   tree.Branch("event_header", &eventHeader);
   tree.Branch("mc_particles", &mcParticles);
@@ -63,6 +66,7 @@ bool writeFile() {
   tree.Branch("sim_particles", &simParticles);
   tree.Branch("rec_particles", &recParticles);
   tree.Branch("sim_result", &simResult);
+  tree.Branch("calo_hits", &caloHits);
 
   for (int entry = 0; entry < kEntries; ++entry) {
     eventHeader = SHiP::EventHeader{.weight = 0.125 + entry,
@@ -72,6 +76,7 @@ bool writeFile() {
     simParticles = SHiP::test::makeSimParticles(entry);
     recParticles = SHiP::test::makeRecParticles(entry);
     simResult = SHiP::test::makeSimResult(entry);
+    caloHits = SHiP::test::makeCaloHits(entry);
     tree.Fill();
   }
   file.Write();
@@ -142,11 +147,40 @@ bool readAndCompare() {
   return ok;
 }
 
+/// CaloHits get their own read, which keeps readAndCompare within
+/// clang-tidy's function-size threshold.
+bool readAndCompareCaloHits() {
+  TFile file(kFileName, "READ");
+  auto* tree = file.IsZombie() ? nullptr : file.Get<TTree>("events");
+  if (tree == nullptr) {
+    std::cout << "FAIL: tree 'events' not found in " << kFileName << '\n';
+    return false;
+  }
+  // Read calo_hits only; the wildcard also enables its split sub-branches.
+  tree->SetBranchStatus("*", false);
+  tree->SetBranchStatus("calo_hits*", true);
+  auto* caloHits = new std::vector<SHiP::CaloHit>();
+  tree->SetBranchAddress("calo_hits", &caloHits);
+
+  bool ok = true;
+  for (int entry = 0; entry < kEntries; ++entry) {
+    tree->GetEntry(entry);
+    ok &= SHiP::test::check(
+        "CaloHit round-trip (entry " + std::to_string(entry) + ")",
+        SHiP::test::makeCaloHits(entry), *caloHits);
+  }
+
+  tree->ResetBranchAddresses();
+  delete caloHits;
+  return ok;
+}
+
 }  // namespace
 
 int main() {
   bool ok = checkDictionaries();
   ok &= writeFile() && readAndCompare();
+  ok &= readAndCompareCaloHits();
   std::remove(kFileName);
 
   std::cout << (ok ? "All TTree I/O tests passed" : "TTree I/O tests FAILED")

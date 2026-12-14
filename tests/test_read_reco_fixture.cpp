@@ -57,13 +57,16 @@ bool same(std::vector<SHiP::UBTHit> const& a,
   return true;
 }
 
-bool same(std::vector<SHiP::CaloHit> const& a,
-          std::vector<SHiP::CaloHit> const& b) {
-  if (a.size() != b.size()) {
+// The CaloHit fixture was written by v0.6.0, when CaloHit held rec_hit only:
+// every member added since must read back at its default, whatever the
+// recipe now gives it.
+bool same(std::vector<SHiP::CaloHit> const& expected,
+          std::vector<SHiP::CaloHit> const& actual) {
+  if (expected.size() != actual.size()) {
     return false;
   }
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    if (!(a[i].rec_hit == b[i].rec_hit)) {
+  for (std::size_t i = 0; i < expected.size(); ++i) {
+    if (!(SHiP::CaloHit{.rec_hit = expected[i].rec_hit} == actual[i])) {
       return false;
     }
   }

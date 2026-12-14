@@ -16,6 +16,7 @@
 #include "SHiP/SimHit.hpp"
 #include "SHiP/SimParticle.hpp"
 #include "SHiP/SimResult.hpp"
+#include "SHiP/detectors/CaloHit.hpp"
 #include "test_utils.hpp"
 namespace {
 constexpr int kEntries = 2;
@@ -31,6 +32,8 @@ bool writeFile() {
   auto const recParticles =
       model->MakeField<std::vector<SHiP::RecParticle>>("rec_particles");
   auto const simResult = model->MakeField<SHiP::SimResult>("sim_result");
+  auto const caloHits =
+      model->MakeField<std::vector<SHiP::CaloHit>>("calo_hits");
   auto writer =
       ROOT::RNTupleWriter::Recreate(std::move(model), "events", kFileName);
   if (!writer) {
@@ -45,6 +48,7 @@ bool writeFile() {
     *simParticles = SHiP::test::makeSimParticles(entry);
     *recParticles = SHiP::test::makeRecParticles(entry);
     *simResult = SHiP::test::makeSimResult(entry);
+    *caloHits = SHiP::test::makeCaloHits(entry);
     writer->Fill();
   }
   return true;
@@ -70,6 +74,7 @@ bool readAndCompare() {
   auto const recParticles =
       entry.GetPtr<std::vector<SHiP::RecParticle>>("rec_particles");
   auto const simResult = entry.GetPtr<SHiP::SimResult>("sim_result");
+  auto const caloHits = entry.GetPtr<std::vector<SHiP::CaloHit>>("calo_hits");
   bool ok = true;
   for (int i = 0; i < kEntries; ++i) {
     reader->LoadEntry(i);
@@ -90,6 +95,8 @@ bool readAndCompare() {
                             SHiP::test::makeRecParticles(i), *recParticles);
     ok &= SHiP::test::check("SimResult round-trip" + suffix,
                             SHiP::test::makeSimResult(i), *simResult);
+    ok &= SHiP::test::check("CaloHit round-trip" + suffix,
+                            SHiP::test::makeCaloHits(i), *caloHits);
   }
   return ok;
 }

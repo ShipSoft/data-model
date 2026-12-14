@@ -16,6 +16,7 @@
 // layout of every class with a renamed member, except MCParticle, which
 // takes 4 because 3 is already spent on it. EventHeader and SimResult had
 // no member renamed, keep their v0.5.0 layout and checksum, and stay at 2.
+// 4 = CaloHit with its SiPM channel members (after v0.6.0).
 //
 // The `#pragma read` rules below keep files written before the snake_case
 // field renames (data-model <= v0.5.0) readable: each rule maps an on-disk
@@ -104,9 +105,18 @@
 #pragma link C++ options=version(3) class SHiP::StrawTubesHit+;
 #pragma link C++ class std::vector<SHiP::StrawTubesHit>+;
 #pragma read sourceClass="SHiP::StrawTubesHit" targetClass="SHiP::StrawTubesHit" checksum="[763285781]" source="" target="" code="{ Fatal(\"SHiP::StrawTubesHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
-#pragma link C++ options=version(3) class SHiP::CaloHit+;
+// CaloHit layout eras: v0.3.0-v0.5.0 = 4230172364 (0xfc234ecc),
+//                      v0.6.0 (rec_hit, version 3) = 131472077 (0x07d61acd).
+// Version 4 adds channel, n_photoelectrons and adc. RNTuple reads a member
+// that is missing on disk as zero, not as its default member initialiser
+// (seen with ROOT 6.42 for std::vector<SHiP::CaloHit>), which would turn the
+// unset channel -1 into channel 0, a real channel. The rule for the v0.6.0
+// layout therefore sets the added members to the defaults of a fresh
+// CaloHit; compat_read_calo_v0.6.0 fails without it.
+#pragma link C++ options=version(4) class SHiP::CaloHit+;
 #pragma link C++ class std::vector<SHiP::CaloHit>+;
 #pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[4230172364]" source="" target="" code="{ Fatal(\"SHiP::CaloHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[131472077]" source="" target="channel,n_photoelectrons,adc" code="{ SHiP::CaloHit const defaults; channel = defaults.channel; n_photoelectrons = defaults.n_photoelectrons; adc = defaults.adc; }"
 
 // Reconstruction
 #pragma link C++ options=version(3) class SHiP::TrackFitResult+;
