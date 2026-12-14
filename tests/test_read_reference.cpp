@@ -11,7 +11,6 @@
 #include <string_view>
 #include <vector>
 
-#include "ROOT/RNTuple.hxx"
 #include "ROOT/RNTupleReader.hxx"
 #include "SHiP/EventHeader.hpp"
 #include "SHiP/MCParticle.hpp"
@@ -20,7 +19,6 @@
 #include "SHiP/SimParticle.hpp"
 #include "SHiP/SimResult.hpp"
 #include "TError.h"
-#include "TFile.h"
 #include "reference_values.hpp"
 #include "test_utils.hpp"
 
@@ -84,11 +82,8 @@ int main(int argc, char* const* argv) {
     return 64;
   }
 
-  // ROOT 6.40 aborts on a Fatal assertion (RFieldMeta.cxx) when reading the
-  // unversioned pre-v0.5.0 files into the now-versioned classes
-  // (root-project/root#23146); exit cleanly instead of dumping core. The
-  // ctest WILL_FAIL property on those four tests needs an ordinary non-zero
-  // exit status to invert, which an abort does not give it.
+  // Turn a Fatal ROOT error into an ordinary failed test instead of an abort,
+  // so ctest reports it with the message above rather than as a crash.
   SetErrorHandler(
       +[](int level, Bool_t, char const* location, char const* message) {
         DefaultErrorHandler(level, kFALSE, location, message);
@@ -98,27 +93,18 @@ int main(int argc, char* const* argv) {
         }
       });
 
-  // Open the file through TFile first so its streamer infos become known to
-  // ROOT — required for I/O customization rules to find the on-disk layouts
-  // (workaround from root-project/root#23146) — then attach the reader to
-  // the anchor. No imposed model: the model is built from the on-disk
-  // descriptor and class fields are reconstructed from the current
-  // dictionary, so automatic schema evolution maps on-disk members by name
-  // and default-initializes members missing on disk.
-  std::unique_ptr<TFile> rootFile{TFile::Open(file.c_str())};
-  if (!rootFile || rootFile->IsZombie()) {
-    std::cout << "FAIL: cannot open file " << file << '\n';
-    return 1;
-  }
-  std::unique_ptr<ROOT::RNTuple> const anchor{
-      rootFile->Get<ROOT::RNTuple>("events")};
-  if (!anchor) {
-    std::cout << "FAIL: no RNTuple 'events' in " << file << '\n';
-    return 1;
-  }
-  auto reader = ROOT::RNTupleReader::Open(*anchor);
-  if (!reader) {
-    std::cout << "FAIL: cannot open RNTuple 'events' in " << file << '\n';
+  // Open by path, as consumers do. That path once aborted on files written
+  // by older class versions (root-project/root#23146, fixed in ROOT 6.42),
+  // so the suite keeps exercising it. No imposed model: the model is built
+  // from the on-disk descriptor and class fields are reconstructed from the
+  // current dictionary, so automatic schema evolution maps on-disk members by
+  // name and default-initializes members missing on disk.
+  std::unique_ptr<ROOT::RNTupleReader> reader;
+  try {
+    reader = ROOT::RNTupleReader::Open("events", file);
+  } catch (ROOT::RException const& e) {
+    std::cout << "FAIL: cannot open RNTuple 'events' in " << file << ": "
+              << e.what() << '\n';
     return 1;
   }
   auto const& desc = reader->GetDescriptor();

@@ -5,7 +5,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(ROOT REQUIRED COMPONENTS Core RIO ROOTNTuple)
+# 6.42: the I/O rules in LinkDef.h need root-project/root#23196.
+find_package(ROOT 6.42 REQUIRED COMPONENTS Core RIO ROOTNTuple)
 find_package(mp-units 2.5 CONFIG REQUIRED)
 
 add_library(SHiPDataModel SHARED)
