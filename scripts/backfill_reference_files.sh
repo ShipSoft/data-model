@@ -4,11 +4,11 @@
 #
 # One-time backfill of frozen compatibility files that were not written at
 # release time (see tests/data/README.md): the reference files for releases
-# that predate the compatibility suite, and the reconstruction fixture. For
-# each file: build the tag's dictionary library, compile the CURRENT writer
-# from tests/ against the TAG's headers (the old headers define the on-disk
-# shape; reference_values.hpp adapts via __has_include and member detection),
-# and write the file to tests/data/.
+# that predate the compatibility suite, the reconstruction fixture and the
+# CaloHit fixture. For each file: build the tag's dictionary library, compile
+# the CURRENT writer from tests/ against the TAG's headers (the old headers
+# define the on-disk shape; reference_values.hpp adapts via __has_include and
+# member detection), and write the file to tests/data/.
 #
 # Run from the repo root inside the pixi environment:
 #   pixi run bash scripts/backfill_reference_files.sh
@@ -55,3 +55,4 @@ for tag in v0.1.0 v0.2.0 v0.3.0 v0.4.0; do
     backfill write_reference "${tag}" "reference_${tag}.root"
 done
 backfill write_reco_fixture v0.5.0 reco_fixture_v0.5.0.root
+backfill write_calo_fixture v0.6.0 calo_fixture_v0.6.0.root

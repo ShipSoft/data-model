@@ -35,6 +35,10 @@
 #include "SHiP/detectors/UBTHit.hpp"
 #define SHIP_REF_HAS_UBT_HIT 1
 #endif
+#if __has_include("SHiP/detectors/CaloHit.hpp")
+#include "SHiP/detectors/CaloHit.hpp"
+#define SHIP_REF_HAS_CALO_HIT 1
+#endif
 
 namespace SHiP::ref {
 
@@ -248,6 +252,21 @@ std::vector<Wrapper> makeUBTHits(int offset) {
     field::energy_deposit(rh) = field::energy_deposit(sh);
     rh.time = sh.time;
     field::path_length(rh) = field::path_length(sh);
+    v.push_back(w);
+  }
+  return v;
+}
+#endif
+
+#ifdef SHIP_REF_HAS_CALO_HIT
+// rec_hit comes from the UBT recipe one offset up, i.e. from
+// makeSimHits(offset + 4), so its values differ from the UBTHits'.
+template <typename Wrapper = SHiP::CaloHit>
+std::vector<Wrapper> makeCaloHits(int offset) {
+  std::vector<Wrapper> v;
+  for (auto const& u : makeUBTHits(offset + 1)) {
+    Wrapper w;
+    field::rec_hit(w) = field::rec_hit(u);
     v.push_back(w);
   }
   return v;

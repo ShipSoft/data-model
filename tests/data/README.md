@@ -30,6 +30,8 @@ model. Two independent safety nets are exercised by ctest (part of
   current schema". Regenerated in the same PR as any event-model change.
 - `reco_fixture_v0.5.0.root` — frozen like the release files, see
   [Reconstruction fixture](#reconstruction-fixture).
+- `calo_fixture_v0.6.0.root` — frozen like the release files, see
+  [CaloHit fixture](#calohit-fixture).
 - `schema_snapshot.txt` — committed schema dump, see above.
 
 Each reference file is an RNTuple named `events` with 2 entries and
@@ -62,6 +64,16 @@ every class with a renamed member, and version 4 for `MCParticle`.
 `EventHeader` and `SimResult` had no member renamed and stay at version 2.
 
 [root-project/root#23146]: https://github.com/root-project/root/issues/23146
+
+### CaloHit fixture
+
+`calo_fixture_v0.6.0.root` holds one RNTuple, `calo`, with 2 entries of a
+`caloHits` field: `CaloHit` in its v0.6.0 layout, which is `rec_hit` alone.
+`tests/write_calo_fixture.cpp` wrote it against the v0.6.0 headers through
+`scripts/backfill_reference_files.sh`, and it is frozen like the reference
+files. `compat_read_calo_v0.6.0` reads it with `test_read_reco_fixture`. It
+is a file of its own rather than a third RNTuple in the reconstruction
+fixture, so that it could be frozen without rewriting that fixture.
 
 ## When a compat test fails in your PR
 

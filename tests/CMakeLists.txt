@@ -106,6 +106,20 @@ set_tests_properties(
             "Fatal in <SHiP::UBTHit>: camelCase recHit data \\(data-model <= v0\\.5\\.0\\) cannot be read into rec_hit"
 )
 
+# The CaloHit fixture: CaloHit as written by v0.6.0, before it gained its own
+# members. Kept apart from the reconstruction fixture (see data/README.md).
+add_executable(write_calo_fixture write_calo_fixture.cpp)
+target_link_libraries(
+    write_calo_fixture
+    PRIVATE ${link_dictionary} ROOT::Core ROOT::RIO ROOT::ROOTNTuple
+)
+add_test(
+    NAME compat_read_calo_v0.6.0
+    COMMAND
+        test_read_reco_fixture
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/calo_fixture_v0.6.0.root calo
+)
+
 # The snapshot tool needs the list of dictionary classes; derive it from
 # LinkDef.h so newly linked classes enter the snapshot automatically.
 #
