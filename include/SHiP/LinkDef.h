@@ -1,7 +1,8 @@
 // Dictionary selection for the SHiP data model.
 //
 // Every persistent class carries an explicit version via
-// `options=version(N)`; RNTuple I/O customization rules misbehave for
+// `options=version(N)`. Versions give the I/O customization rules a linear
+// history to select on, and ROOT before 6.42 misapplied the rules to
 // unversioned classes (root-project/root#23146). Declaring it here rather
 // than with ClassDef keeps the data-model headers free of any ROOT
 // dependency. Bump the version in the same change as any layout
@@ -29,26 +30,18 @@
 // Checksums do not depend on the class version, so one list of checksums
 // per class covers every camelCase era of it, unversioned and versioned
 // alike. If a class layout gains another era, append its checksum to the
-// rule list. The compat suite (tests/data/README.md) catches a wrong or
-// missing checksum only for layouts it can currently read: the v0.5.0
-// ones, through compat_read_v0.5.0 and the reco fixture. The pre-v0.5.0
-// checksums (MCParticle 0x1717705a, SimHit 0xcd9e29be, RecParticle
-// 0x7abee759) are checked only by the WILL_FAIL tests described below, so
-// a mistake in them stays hidden until those tests can pass.
+// rule list. The compat suite (tests/data/README.md) checks every list:
+// compat_read_v0.1.0..v0.4.0 cover the pre-v0.5.0 checksums (MCParticle
+// 0x1717705a, SimHit 0xcd9e29be, RecParticle 0x7abee759), and
+// compat_read_v0.5.0 and the reco fixture cover the v0.5.0 ones.
 //
-// KNOWN ISSUE (root-project/root#23146): ROOT 6.40 misapplies these rules
-// when reading RNTuple data written by UNVERSIONED classes. Per the
-// workaround proposed upstream, all classes carry an explicit version
-// (above) and readers must open files through TFile before attaching the
-// RNTupleReader; rules then work for all data written from v0.5.0 on.
-// Data written by the unversioned pre-v0.5.0 classes still cannot be
-// rule-read: ROOT aborts on an internal assertion in RFieldMeta.cxx. The
-// compat_read_v0.1.0..v0.4.0 tests are therefore marked WILL_FAIL in
-// tests/CMakeLists.txt. They still run and still assert the true values,
-// so ctest flips them to FAILED the moment a ROOT with the fix
-// (root-project/root#23196) lands in pixi.lock. Do not "fix" those tests;
-// remove the WILL_FAIL block instead. The test suite reads RNTuple only;
-// no test covers reading camelCase data through TTree.
+// The rules need ROOT 6.42 or later (root-project/root#23196). ROOT 6.40
+// applied them only to data written by versioned classes, and only when the
+// reader had opened the file through TFile first; opening an RNTuple by
+// path aborted in RFieldMeta.cxx. 6.42 handles versioned and unversioned
+// data, whether or not the file was opened through TFile, which is why
+// pixi.toml requires it. The test suite reads RNTuple only; no test covers
+// reading camelCase data through TTree.
 
 #ifdef __CLING__
 #pragma link off all globals;
@@ -90,16 +83,19 @@
 #pragma link C++ class std::vector<SHiP::RecHit>+;
 // RecHit layout eras: v0.3.0-v0.5.0 = 3772464393 (0xe0db3d09)
 #pragma read sourceClass="SHiP::RecHit" targetClass="SHiP::RecHit" checksum="[3772464393]" source="std::int32_t detectorId; std::int32_t trackId; std::int32_t pdgCode; double energyDeposit; double pathLength" target="detector_id,track_id,pdg_code,energy_deposit,path_length" code="{ detector_id = onfile.detectorId; track_id = onfile.trackId; pdg_code = onfile.pdgCode; energy_deposit = onfile.energyDeposit; path_length = onfile.pathLength; }"
-// The detector wrappers' recHit -> rec_hit rename cannot be mapped: an
-// object-typed rule source (SHiP::RecHit recHit) whose class itself has
-// rules triggers a double free in ROOT 6.40.02 (TTree path; nested
-// staging). No wrapper data has been persisted so far, but without a rule
-// any that turns up would read back as a default-initialised rec_hit with
-// no error. Each wrapper instead gets a rule with no source and no target,
-// scoped to its camelCase checksum (v0.3.0-v0.5.0, unchanged since the
-// wrappers were added), that stops the read with a Fatal error.
-// compat_read_reco_wrappers_v0.5.0 checks for that message. Replace these
-// rules with real mappings once ROOT handles nested-object rule sources.
+// The detector wrappers' recHit -> rec_hit rename has no real mapping. It
+// would need an object-typed rule source (SHiP::RecHit recHit) whose class
+// has rules of its own. That double-freed in ROOT 6.40.02 (TTree path,
+// nested staging), and a standalone TTree reproducer still reads a wrong
+// value with ROOT 6.42.00. On the RNTuple path, 6.42.00 does map it: a
+// `rec_hit = onfile.recHit` rule reads the reco fixture back correctly.
+// Wrapper data does exist on disk: every digitised file from Shannon 0.3
+// or earlier carries it. Without a rule it would read back as a
+// default-initialised rec_hit with no error, so each wrapper instead gets
+// a rule with no source and no target, scoped to its camelCase checksum
+// (v0.3.0-v0.5.0, unchanged since the wrappers were added), that stops the
+// read with a Fatal error. compat_read_reco_wrappers_v0.5.0 checks for
+// that message.
 #pragma link C++ options=version(3) class SHiP::UBTHit+;
 #pragma link C++ class std::vector<SHiP::UBTHit>+;
 #pragma read sourceClass="SHiP::UBTHit" targetClass="SHiP::UBTHit" checksum="[4172140978]" source="" target="" code="{ Fatal(\"SHiP::UBTHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"

@@ -59,9 +59,9 @@ when these tests fail.
 
 ## Dependencies
 
-- ROOT 6.40+ (Core, RIO), built with C++23 (`root_cxx_standard = "==23"` in
-  conda). Reading files written before v0.5.0 needs ROOT 6.42+ (see
-  `tests/data/README.md`).
+- ROOT 6.42+ (Core, RIO), built with C++23 (`root_cxx_standard = "==23"` in
+  conda). Older ROOT cannot apply the I/O rules that keep files from
+  data-model 0.5 and earlier readable (see `tests/data/README.md`).
 
 ## Licence
 

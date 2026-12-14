@@ -11,13 +11,11 @@
 #include <tuple>
 #include <vector>
 
-#include "ROOT/RNTuple.hxx"
 #include "ROOT/RNTupleReader.hxx"
 #include "SHiP/TrackFitResult.hpp"
 #include "SHiP/detectors/CaloHit.hpp"
 #include "SHiP/detectors/UBTHit.hpp"
 #include "TError.h"
-#include "TFile.h"
 #include "reference_values.hpp"
 #include "test_utils.hpp"
 
@@ -103,8 +101,10 @@ int main(int argc, char* const* argv) {
     return 64;
   }
 
-  // Exit cleanly on a Fatal ROOT error instead of aborting, as in
-  // test_read_reference.cpp.
+  // Turn a Fatal ROOT error into an ordinary failed test instead of an abort,
+  // as in test_read_reference.cpp. compat_read_reco_wrappers_v0.5.0 passes on
+  // the Fatal message itself (PASS_REGULAR_EXPRESSION), which only works if
+  // the process exits instead of aborting.
   SetErrorHandler(
       +[](int level, Bool_t, char const* location, char const* message) {
         DefaultErrorHandler(level, kFALSE, location, message);
@@ -114,23 +114,13 @@ int main(int argc, char* const* argv) {
         }
       });
 
-  // Open through TFile first so the on-disk streamer infos are known to the
-  // I/O customization rules (root-project/root#23146).
-  std::unique_ptr<TFile> rootFile{TFile::Open(file.c_str())};
-  if (!rootFile || rootFile->IsZombie()) {
-    std::cout << "FAIL: cannot open file " << file << '\n';
-    return 1;
-  }
-  std::unique_ptr<ROOT::RNTuple> const anchor{
-      rootFile->Get<ROOT::RNTuple>(ntuple.c_str())};
-  if (!anchor) {
-    std::cout << "FAIL: no RNTuple '" << ntuple << "' in " << file << '\n';
-    return 1;
-  }
-  auto reader = ROOT::RNTupleReader::Open(*anchor);
-  if (!reader) {
+  // Open by path, as consumers do (see test_read_reference.cpp).
+  std::unique_ptr<ROOT::RNTupleReader> reader;
+  try {
+    reader = ROOT::RNTupleReader::Open(ntuple, file);
+  } catch (ROOT::RException const& e) {
     std::cout << "FAIL: cannot open RNTuple '" << ntuple << "' in " << file
-              << '\n';
+              << ": " << e.what() << '\n';
     return 1;
   }
   if (reader->GetNEntries() != SHiP::ref::kEntries) {
