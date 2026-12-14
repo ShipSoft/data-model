@@ -115,24 +115,24 @@ offset`, `adc = 400 + 25*i + offset`; `rec_hit` comes from
 ## Field renames and ROOT versions
 
 The snake_case field renames are covered by I/O customization rules in
-`include/SHiP/LinkDef.h`. The suite reads RNTuple only, so the rules are not
-tested on the TTree path. They need ROOT 6.42 or later
-([root-project/root#23196]), which is why `pixi.toml` requires it. ROOT 6.40
+`include/SHiP/LinkDef.h`. They are written and tested for RNTuple only, the
+only supported format for SHiP data; do not read files through TTree. They
+need ROOT 6.42 or later ([root-project/root#23196]), which is why `pixi.toml`
+requires it. ROOT 6.40
 applied them only to data written by versioned classes, and only when the
 reader had opened the file through `TFile` first; opening an RNTuple by path
 aborted on an internal assertion in `RFieldMeta.cxx`. The readers in
 `test_read_reference.cpp` and `test_read_reco_fixture.cpp` open files by
 path, as consumers do, so the suite covers that case.
 
-The wrappers' `recHit` → `rec_hit` rename has no mapping. It would need an
-object-typed rule source whose class has rules of its own, which
-double-freed in ROOT 6.40 on the TTree path and still reads a wrong value in
-a standalone TTree reproducer with ROOT 6.42. On the RNTuple path, ROOT 6.42
-maps it correctly. Wrapper data does exist: every digitised file from
-Shannon 0.3 or earlier carries it. So that it fails loudly rather than
-reading back as a default `rec_hit`, each wrapper has a rule scoped to its
-camelCase checksum that stops the read with a `Fatal` error.
-`compat_read_reco_wrappers_v0.5.0` passes only if that message appears.
+The wrappers' `recHit` → `rec_hit` rename is mapped through an object-typed
+rule source (`SHiP::RecHit recHit`). ROOT 6.42 applies it correctly on the
+RNTuple path, so digitised files from Shannon 0.3 or earlier, which carry
+wrapper data, read back with their `rec_hit` values. The same rule
+double-freed in ROOT 6.40 on the TTree path and still reads a wrong value
+through TTree with ROOT 6.42, which is one reason TTree is not supported.
+`compat_read_reco_wrappers_v0.5.0` reads `UBTHit` through the rule and
+compares every `rec_hit` member.
 
 [root-project/root#23196]: https://github.com/root-project/root/pull/23196
 

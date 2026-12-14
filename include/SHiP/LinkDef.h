@@ -40,8 +40,12 @@
 // reader had opened the file through TFile first; opening an RNTuple by
 // path aborted in RFieldMeta.cxx. 6.42 handles versioned and unversioned
 // data, whether or not the file was opened through TFile, which is why
-// pixi.toml requires it. The test suite reads RNTuple only; no test covers
-// reading camelCase data through TTree.
+// pixi.toml requires it.
+//
+// Only RNTuple is supported for SHiP data. The rules are written and tested
+// for the RNTuple path; on the TTree path ROOT 6.42 still misreads rules
+// with an object-typed source (the wrapper rules below), so camelCase data
+// must not be read through TTree.
 
 #ifdef __CLING__
 #pragma link off all globals;
@@ -83,42 +87,38 @@
 #pragma link C++ class std::vector<SHiP::RecHit>+;
 // RecHit layout eras: v0.3.0-v0.5.0 = 3772464393 (0xe0db3d09)
 #pragma read sourceClass="SHiP::RecHit" targetClass="SHiP::RecHit" checksum="[3772464393]" source="std::int32_t detectorId; std::int32_t trackId; std::int32_t pdgCode; double energyDeposit; double pathLength" target="detector_id,track_id,pdg_code,energy_deposit,path_length" code="{ detector_id = onfile.detectorId; track_id = onfile.trackId; pdg_code = onfile.pdgCode; energy_deposit = onfile.energyDeposit; path_length = onfile.pathLength; }"
-// The detector wrappers' recHit -> rec_hit rename has no real mapping. It
-// would need an object-typed rule source (SHiP::RecHit recHit) whose class
-// has rules of its own. That double-freed in ROOT 6.40.02 (TTree path,
-// nested staging), and a standalone TTree reproducer still reads a wrong
-// value with ROOT 6.42.00. On the RNTuple path, 6.42.00 does map it: a
-// `rec_hit = onfile.recHit` rule reads the reco fixture back correctly.
-// Wrapper data does exist on disk: every digitised file from Shannon 0.3
-// or earlier carries it. Without a rule it would read back as a
-// default-initialised rec_hit with no error, so each wrapper instead gets
-// a rule with no source and no target, scoped to its camelCase checksum
-// (v0.3.0-v0.5.0, unchanged since the wrappers were added), that stops the
-// read with a Fatal error. compat_read_reco_wrappers_v0.5.0 checks for
-// that message.
+// The detector wrappers' recHit -> rec_hit rename is mapped through an
+// object-typed rule source (SHiP::RecHit recHit). ROOT applies RecHit's own
+// rule to the staged member first, so rec_hit gets the renamed fields.
+// This works on the RNTuple path with ROOT 6.42; ROOT 6.40 double-freed on
+// it, and the TTree path still reads it wrong on 6.42 (see above). Wrapper
+// data is on disk in every digitised file from Shannon 0.3 or earlier. The
+// rules are scoped to each wrapper's camelCase checksum (v0.3.0-v0.5.0,
+// unchanged since the wrappers were added); compat_read_reco_wrappers_v0.5.0
+// reads UBTHit through it.
 #pragma link C++ options=version(3) class SHiP::UBTHit+;
 #pragma link C++ class std::vector<SHiP::UBTHit>+;
-#pragma read sourceClass="SHiP::UBTHit" targetClass="SHiP::UBTHit" checksum="[4172140978]" source="" target="" code="{ Fatal(\"SHiP::UBTHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::UBTHit" targetClass="SHiP::UBTHit" checksum="[4172140978]" source="SHiP::RecHit recHit" target="rec_hit" code="{ rec_hit = onfile.recHit; }"
 #pragma link C++ options=version(3) class SHiP::SBTHit+;
 #pragma link C++ class std::vector<SHiP::SBTHit>+;
-#pragma read sourceClass="SHiP::SBTHit" targetClass="SHiP::SBTHit" checksum="[569377052]" source="" target="" code="{ Fatal(\"SHiP::SBTHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::SBTHit" targetClass="SHiP::SBTHit" checksum="[569377052]" source="SHiP::RecHit recHit" target="rec_hit" code="{ rec_hit = onfile.recHit; }"
 #pragma link C++ options=version(3) class SHiP::TimeDetHit+;
 #pragma link C++ class std::vector<SHiP::TimeDetHit>+;
-#pragma read sourceClass="SHiP::TimeDetHit" targetClass="SHiP::TimeDetHit" checksum="[3003753307]" source="" target="" code="{ Fatal(\"SHiP::TimeDetHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::TimeDetHit" targetClass="SHiP::TimeDetHit" checksum="[3003753307]" source="SHiP::RecHit recHit" target="rec_hit" code="{ rec_hit = onfile.recHit; }"
 #pragma link C++ options=version(3) class SHiP::StrawTubesHit+;
 #pragma link C++ class std::vector<SHiP::StrawTubesHit>+;
-#pragma read sourceClass="SHiP::StrawTubesHit" targetClass="SHiP::StrawTubesHit" checksum="[763285781]" source="" target="" code="{ Fatal(\"SHiP::StrawTubesHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::StrawTubesHit" targetClass="SHiP::StrawTubesHit" checksum="[763285781]" source="SHiP::RecHit recHit" target="rec_hit" code="{ rec_hit = onfile.recHit; }"
 // CaloHit layout eras: v0.3.0-v0.5.0 = 4230172364 (0xfc234ecc),
 //                      v0.6.0 (rec_hit, version 3) = 131472077 (0x07d61acd).
 // Version 4 adds channel, n_photoelectrons and adc. RNTuple reads a member
 // that is missing on disk as zero, not as its default member initialiser
 // (seen with ROOT 6.42 for std::vector<SHiP::CaloHit>), which would turn the
-// unset channel -1 into channel 0, a real channel. The rule for the v0.6.0
-// layout therefore sets the added members to the defaults of a fresh
+// unset channel -1 into channel 0, a real channel. The rules for both older
+// layouts therefore set the added members to the defaults of a fresh
 // CaloHit; compat_read_calo_v0.6.0 fails without it.
 #pragma link C++ options=version(4) class SHiP::CaloHit+;
 #pragma link C++ class std::vector<SHiP::CaloHit>+;
-#pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[4230172364]" source="" target="" code="{ Fatal(\"SHiP::CaloHit\", \"camelCase recHit data (data-model <= v0.5.0) cannot be read into rec_hit\"); }"
+#pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[4230172364]" source="SHiP::RecHit recHit" target="rec_hit,channel,n_photoelectrons,adc" code="{ rec_hit = onfile.recHit; SHiP::CaloHit const defaults; channel = defaults.channel; n_photoelectrons = defaults.n_photoelectrons; adc = defaults.adc; }"
 #pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[131472077]" source="" target="channel,n_photoelectrons,adc" code="{ SHiP::CaloHit const defaults; channel = defaults.channel; n_photoelectrons = defaults.n_photoelectrons; adc = defaults.adc; }"
 
 // Reconstruction
