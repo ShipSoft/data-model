@@ -1,4 +1,4 @@
-find_package(ROOT REQUIRED COMPONENTS Core RIO Tree ROOTNTuple)
+find_package(ROOT REQUIRED COMPONENTS Core RIO ROOTNTuple)
 
 # The data classes are header-only, so the test executables reference no
 # symbols from libSHiPDataModel. Disable --as-needed for it to keep the
@@ -11,13 +11,6 @@ if(APPLE)
 else()
     set(link_dictionary -Wl,--no-as-needed SHiPDataModel -Wl,--as-needed)
 endif()
-
-add_executable(test_ttree_io test_ttree_io.cpp)
-target_link_libraries(
-    test_ttree_io
-    PRIVATE ${link_dictionary} ROOT::Core ROOT::RIO ROOT::Tree
-)
-add_test(NAME ttree_io COMMAND test_ttree_io)
 
 add_executable(test_rntuple_io test_rntuple_io.cpp)
 target_link_libraries(
