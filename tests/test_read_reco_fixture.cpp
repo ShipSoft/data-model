@@ -1,6 +1,7 @@
-/// Backward-compatibility test for the frozen reconstruction fixture: read one
-/// RNTuple of it (`trackfits` or `wrappers`) with the current library and
-/// compare against the recipe in reference_values.hpp. See
+/// Backward-compatibility test for the frozen reconstruction and CaloHit
+/// fixtures: read one RNTuple of a fixture (`trackfits` or `wrappers` from the
+/// reconstruction fixture, `calo` from the CaloHit fixture) with the current
+/// library and compare against the recipe in reference_values.hpp. See
 /// tests/data/README.md.
 #include <cstddef>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include "ROOT/RNTuple.hxx"
 #include "ROOT/RNTupleReader.hxx"
 #include "SHiP/TrackFitResult.hpp"
+#include "SHiP/detectors/CaloHit.hpp"
 #include "SHiP/detectors/UBTHit.hpp"
 #include "TError.h"
 #include "TFile.h"
@@ -55,6 +57,19 @@ bool same(std::vector<SHiP::UBTHit> const& a,
   return true;
 }
 
+bool same(std::vector<SHiP::CaloHit> const& a,
+          std::vector<SHiP::CaloHit> const& b) {
+  if (a.size() != b.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    if (!(a[i].rec_hit == b[i].rec_hit)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 template <typename T>
 bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
                   std::vector<T> (*make)(int)) {
@@ -75,12 +90,12 @@ bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
 int main(int argc, char* const* argv) {
   if (argc != 3) {
     std::cerr << "usage: test_read_reco_fixture <fixture.root> "
-                 "<trackfits|wrappers>\n";
+                 "<trackfits|wrappers|calo>\n";
     return 64;
   }
   std::string const file = argv[1];
   std::string const ntuple = argv[2];
-  if (ntuple != "trackfits" && ntuple != "wrappers") {
+  if (ntuple != "trackfits" && ntuple != "wrappers" && ntuple != "calo") {
     std::cerr << "FAIL: unknown RNTuple '" << ntuple << "'\n";
     return 64;
   }
@@ -121,11 +136,15 @@ int main(int argc, char* const* argv) {
     return 1;
   }
 
-  bool const ok =
-      ntuple == "trackfits"
-          ? checkEntries(*reader, "trackFitResults",
-                         &SHiP::ref::makeTrackFitResults<>)
-          : checkEntries(*reader, "ubtHits", &SHiP::ref::makeUBTHits<>);
+  bool ok = false;
+  if (ntuple == "trackfits") {
+    ok = checkEntries(*reader, "trackFitResults",
+                      &SHiP::ref::makeTrackFitResults<>);
+  } else if (ntuple == "wrappers") {
+    ok = checkEntries(*reader, "ubtHits", &SHiP::ref::makeUBTHits<>);
+  } else {
+    ok = checkEntries(*reader, "caloHits", &SHiP::ref::makeCaloHits<>);
+  }
   std::cout << (ok ? "Compatibility read passed"
                    : "Compatibility read FAILED (see tests/data/README.md)")
             << " for " << ntuple << '\n';
