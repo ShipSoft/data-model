@@ -21,6 +21,8 @@ The application writes the records once the event data is committed and its writ
 
 `hadd` concatenates the entries, so a merged file has one `provenance` entry per input job, in input order. Per-file quantities (event counts, PoT, sums of weights) are therefore summed over the entries (`SHiP::io::sum_counts`), never read from a single entry.
 
+`hadd` skips an input without a `provenance` RNTuple and still merges its events, so the sums then fall short. Check that every input has a record before merging. In the merged file, events beyond the summed `n_events_written` point to such an input.
+
 The events of the merged file are concatenated in the same order. With every input carrying exactly one record, the entries written by the i-th job are the `n_events_written` entries that follow those of the jobs before it. Nothing checks this today; the attribute layout below would record it explicitly.
 
 ### Schema versions
