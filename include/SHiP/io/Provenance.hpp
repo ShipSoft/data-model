@@ -45,18 +45,23 @@ std::string file_md5(std::string const& path);
 void add_input(JobProvenance& job, std::vector<JobProvenance>& ancestors,
                std::string const& input_path, FileProvenance const& input);
 
-/// Appends both RNTuples to the existing ROOT file at `path`.
+/// Adds both RNTuples to the existing ROOT file at `path`.
 ///
 /// Call it after the event data is committed and its writer destroyed: it
 /// opens the file in UPDATE mode. A parallel writer still holding the file
-/// would be overwritten. Throws std::runtime_error on failure.
+/// would be overwritten. Throws std::runtime_error if the file already has
+/// provenance, or if writing fails. On a failed write it removes what it
+/// wrote, so the file is left without provenance rather than with half of
+/// it; the caller should treat the output as failed.
 void write_provenance(std::string const& path, JobProvenance const& job,
                       std::vector<JobProvenance> const& ancestors);
 
 /// Reads both RNTuples. A file without provenance (older outputs) gives empty
-/// lists. Throws std::runtime_error if a record has a newer schema_version
-/// than this library knows, or if fields of the record's version are missing,
-/// which is what hadd leaves when it merges files of different schema
+/// lists. Records of an older schema version read with the fields added since
+/// at their defaults. Throws std::runtime_error if the file has only one of
+/// the two RNTuples, if a record has a newer schema_version than this library
+/// knows, or if fields of the newest version among the records are missing,
+/// which is what hadd can leave when it merges files of different schema
 /// versions.
 FileProvenance read_provenance(std::string const& path);
 

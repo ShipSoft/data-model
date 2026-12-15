@@ -15,7 +15,9 @@ Each record has a `job_uuid` and the `parent_job_uuids` of the jobs whose output
 
 The fields are flat and of standard types, one RNTuple field per member, so RDataFrame and uproot read them without data-model. The exceptions are `n_events_requested` and `pot`, which are `std::optional` and which RDataFrame cannot read. In C++ or PyROOT, use `SHiP::io::read_provenance`.
 
-The application writes the records once the event data is committed and its writer destroyed: it reopens the file and appends both RNTuples (`SHiP::io::write_provenance`). The counts are then final, and the event writers need no changes.
+The application writes the records once the event data is committed and its writer destroyed: it reopens the file and adds both RNTuples (`SHiP::io::write_provenance`). The counts are then final, and the event writers need no changes.
+
+`write_provenance` refuses a file that already has provenance. The two RNTuples cannot be committed atomically, so if writing one of them fails, it removes what it wrote and throws; the job should then count as failed. `read_provenance` refuses a file that has only one of the two.
 
 ### Merging
 
@@ -27,7 +29,9 @@ The events of the merged file are concatenated in the same order. With every inp
 
 ### Schema versions
 
-`schema_version` is bumped with any change to the record. `read_provenance` refuses records newer than it knows, and files that lack a field of the current schema. Merging files of different schema versions with `hadd` is not supported. Its default merging mode drops the fields the first input lacks, or refuses the merge, depending on the order of the inputs, and `read_provenance` then reports an error rather than return defaults.
+`schema_version` is bumped whenever a field is added, and the field list in `src/Provenance.cpp` records the version that introduced each field. `read_provenance` reads records of older versions with the fields added since at their defaults, so files written before a schema change stay readable after it. It refuses records newer than it knows. Removing, renaming or retyping a field would break this and needs an explicit migration in the reader.
+
+Merging files of different schema versions with `hadd` is not supported. Its default merging mode drops the fields the first input lacks, or refuses the merge, depending on the order of the inputs. `read_provenance` checks the fields against the newest version among the records, so a merge that lost fields is reported as an error rather than read as defaults.
 
 ## Moving to RNTuple attributes
 

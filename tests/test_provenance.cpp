@@ -15,6 +15,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,14 +29,27 @@ bool check(std::string const& label, bool ok) {
   return ok;
 }
 
-bool throws(std::function<void()> const& action) {
+/// True if `action` throws, and its message contains `expected`.
+bool throws(std::function<void()> const& action,
+            std::string_view expected = {}) {
   try {
     action();
   } catch (std::exception const& e) {
     std::cout << "  (threw: " << e.what() << ")\n";
-    return true;
+    return std::string_view{e.what()}.contains(expected);
   }
   return false;
+}
+
+// Appends an RNTuple with only `schema_version` and `job_uuid`, one entry,
+// as hadd leaves it after merging files of different schema versions.
+void append_partial(TFile& file, std::string_view name, std::uint16_t version) {
+  auto model = ROOT::RNTupleModel::Create();
+  *model->MakeField<std::uint16_t>("schema_version") = version;
+  *model->MakeField<std::string>("job_uuid") = "x";
+  auto writer = ROOT::RNTupleWriter::Append(std::move(model), name, file);
+  writer->Fill();
+  writer->CommitDataset();
 }
 
 // An "events" RNTuple written the way the applications write theirs: through
@@ -107,6 +121,38 @@ bool test_round_trip() {
   ok &= check("round trip: event data untouched",
               file && file->Get("events") != nullptr);
   return ok;
+}
+
+bool test_write_twice() {
+  std::string const path = "test_provenance_twice.root";
+  write_events(path, 1);
+  auto const job = make_job("aegir", 1, std::nullopt);
+  SHiP::io::write_provenance(path, job, {});
+  bool ok = check("second write_provenance is refused",
+                  throws(
+                      [&path] {
+                        SHiP::io::write_provenance(
+                            path, make_job("aegir", 1, std::nullopt), {});
+                      },
+                      "already has 'provenance'"));
+  auto const read = SHiP::io::read_provenance(path);
+  ok &= check("second write leaves the first record alone",
+              read.jobs.size() == 1 && read.jobs.front() == job);
+  return ok;
+}
+
+bool test_incomplete() {
+  // What a write_provenance failing between its two RNTuples would leave
+  // without the rollback.
+  std::string const path = "test_provenance_incomplete.root";
+  write_events(path, 1);
+  {
+    std::unique_ptr<TFile> file{TFile::Open(path.c_str(), "UPDATE")};
+    append_partial(*file, "provenance", SHiP::kJobProvenanceSchemaVersion);
+  }
+  return check("provenance without ancestors is refused",
+               throws([&path] { (void)SHiP::io::read_provenance(path); },
+                      "provenance is incomplete"));
 }
 
 bool test_no_provenance() {
@@ -184,22 +230,18 @@ bool test_merge() {
 bool test_schema_mismatch() {
   bool ok = true;
 
-  // A "provenance" RNTuple lacking fields of the current schema, as hadd
-  // leaves it after merging files of different schema versions.
+  // A "provenance" RNTuple lacking fields of the version its records claim.
   std::string const missing = "test_provenance_missing_field.root";
   write_events(missing, 1);
   {
     std::unique_ptr<TFile> file{TFile::Open(missing.c_str(), "UPDATE")};
-    auto model = ROOT::RNTupleModel::Create();
-    *model->MakeField<std::uint16_t>("schema_version") =
-        SHiP::kJobProvenanceSchemaVersion;
-    *model->MakeField<std::string>("job_uuid") = "x";
-    auto writer =
-        ROOT::RNTupleWriter::Append(std::move(model), "provenance", *file);
-    writer->Fill();
+    append_partial(*file, "provenance", SHiP::kJobProvenanceSchemaVersion);
+    append_partial(*file, "provenance_ancestors",
+                   SHiP::kJobProvenanceSchemaVersion);
   }
   ok &= check("missing field is refused",
-              throws([&missing] { (void)SHiP::io::read_provenance(missing); }));
+              throws([&missing] { (void)SHiP::io::read_provenance(missing); },
+                     "has no field 'parent_job_uuids'"));
 
   std::string const newer = "test_provenance_newer.root";
   write_events(newer, 1);
@@ -207,7 +249,8 @@ bool test_schema_mismatch() {
   job.schema_version = SHiP::kJobProvenanceSchemaVersion + 1;
   SHiP::io::write_provenance(newer, job, {});
   ok &= check("newer schema version is refused",
-              throws([&newer] { (void)SHiP::io::read_provenance(newer); }));
+              throws([&newer] { (void)SHiP::io::read_provenance(newer); },
+                     "newer than"));
   return ok;
 }
 
@@ -231,6 +274,8 @@ int main() {
   bool ok = true;
   ok &= test_make_job_provenance();
   ok &= test_round_trip();
+  ok &= test_write_twice();
+  ok &= test_incomplete();
   ok &= test_no_provenance();
   ok &= test_add_input();
   ok &= test_merge();

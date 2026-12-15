@@ -9,9 +9,12 @@
 namespace SHiP {
 
 /// Version of the JobProvenance layout. Bump it in the same change as any
-/// member added, removed, renamed or retyped, and add the new members to the
-/// required-field check in SHiP::io::read_provenance. Files whose rows claim a
-/// newer version than the reader knows are refused rather than half-read.
+/// member added, and list the new members in the field list of
+/// src/Provenance.cpp with the new version. Records of an older version read
+/// with the newer members at their defaults. Records that claim a newer
+/// version than the reader knows are refused rather than half-read. Removing,
+/// renaming or retyping a member would break older files and needs a
+/// migration in SHiP::io::read_provenance.
 inline constexpr std::uint16_t kJobProvenanceSchemaVersion = 1;
 
 /// How one job made an output file: one record per job.

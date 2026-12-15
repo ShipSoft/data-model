@@ -14,7 +14,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -33,34 +35,38 @@ namespace SHiP::io {
 namespace {
 
 // The one list of on-disk fields, in schema order: writing, reading and the
-// required-field check all go through it. A new member goes here and into
-// JobProvenance in the same change, with a kJobProvenanceSchemaVersion bump.
+// required-field check all go through it. Each field carries the schema
+// version that introduced it. A new member goes here, with `since` set to the
+// new version, and into JobProvenance in the same change, with a
+// kJobProvenanceSchemaVersion bump. Records of an older version then read
+// with the newer fields at their defaults.
 template <typename Record, typename F>
 void visit_fields(Record& record, F const& visit) {
-  visit("schema_version", record.schema_version);
-  visit("job_uuid", record.job_uuid);
-  visit("parent_job_uuids", record.parent_job_uuids);
-  visit("producer", record.producer);
-  visit("created_utc", record.created_utc);
-  visit("host", record.host);
-  visit("versions", record.versions);
-  visit("config", record.config);
-  visit("seeds", record.seeds);
-  visit("input_files", record.input_files);
-  visit("external_files", record.external_files);
-  visit("external_md5", record.external_md5);
-  visit("n_events_requested", record.n_events_requested);
-  visit("n_events_processed", record.n_events_processed);
-  visit("n_events_written", record.n_events_written);
-  visit("pot", record.pot);
-  visit("sum_weights", record.sum_weights);
-  visit("sum_weights2", record.sum_weights2);
+  visit("schema_version", record.schema_version, 1);
+  visit("job_uuid", record.job_uuid, 1);
+  visit("parent_job_uuids", record.parent_job_uuids, 1);
+  visit("producer", record.producer, 1);
+  visit("created_utc", record.created_utc, 1);
+  visit("host", record.host, 1);
+  visit("versions", record.versions, 1);
+  visit("config", record.config, 1);
+  visit("seeds", record.seeds, 1);
+  visit("input_files", record.input_files, 1);
+  visit("external_files", record.external_files, 1);
+  visit("external_md5", record.external_md5, 1);
+  visit("n_events_requested", record.n_events_requested, 1);
+  visit("n_events_processed", record.n_events_processed, 1);
+  visit("n_events_written", record.n_events_written, 1);
+  visit("pot", record.pot, 1);
+  visit("sum_weights", record.sum_weights, 1);
+  visit("sum_weights2", record.sum_weights2, 1);
 }
 
 std::unique_ptr<ROOT::RNTupleModel> make_model() {
   auto model = ROOT::RNTupleModel::Create();
   JobProvenance prototype;
-  visit_fields(prototype, [&model](std::string_view name, auto& member) {
+  visit_fields(prototype, [&model](std::string_view name, auto& member,
+                                   std::uint16_t /*since*/) {
     using T = std::remove_cvref_t<decltype(member)>;
     model->MakeField<T>(name);
   });
@@ -69,10 +75,13 @@ std::unique_ptr<ROOT::RNTupleModel> make_model() {
 
 void write_records(TFile& file, std::string_view name,
                    std::vector<JobProvenance> const& records) {
+  // Append adds a new RNTuple to the existing file; it never extends one.
+  // write_provenance makes sure no RNTuple of this name exists yet.
   auto writer = ROOT::RNTupleWriter::Append(make_model(), name, file);
   auto entry = writer->CreateEntry();
   JobProvenance row;
-  visit_fields(row, [&entry](std::string_view field, auto& member) {
+  visit_fields(row, [&entry](std::string_view field, auto& member,
+                             std::uint16_t /*since*/) {
     entry->BindRawPtr(field, &member);
   });
   for (auto const& record : records) {
@@ -92,40 +101,56 @@ std::vector<JobProvenance> read_records(TFile& file, std::string_view name,
   }
   auto reader = ROOT::RNTupleReader::Open(*anchor);
 
-  // Every field of the current schema must be there. A file merged by hadd
-  // from inputs of different schema versions can lose fields silently (the
-  // default merging mode drops what the first input lacks), and reading the
-  // rest would pass off defaults as data.
   auto const& descriptor = reader->GetDescriptor();
-  JobProvenance probe;
-  visit_fields(probe, [&](std::string_view field, auto& /*member*/) {
-    if (descriptor.FindFieldId(field) == ROOT::kInvalidDescriptorId) {
-      throw std::runtime_error{
-          "SHiP::io::read_provenance: '" + std::string{name} + "' in '" + path +
-          "' has no field '" + std::string{field} +
-          "'; it was written with a different provenance schema, or merged "
-          "from files of different schema versions"};
+  auto const has_field = [&descriptor](std::string_view field) {
+    return descriptor.FindFieldId(field) != ROOT::kInvalidDescriptorId;
+  };
+  auto const error = [&name, &path](std::string const& what) {
+    return std::runtime_error{"SHiP::io::read_provenance: '" +
+                              std::string{name} + "' in '" + path + "' " +
+                              what};
+  };
+
+  // The newest version among the records decides which fields must be there.
+  // A record of an older version reads the fields added since at their
+  // defaults. A missing field that the version should have is an error: hadd
+  // drops fields that the first input lacks when it merges files of different
+  // versions, and reading the rest would pass off defaults as data.
+  if (!has_field("schema_version")) {
+    throw error("has no field 'schema_version'");
+  }
+  std::uint16_t version = 0;
+  {
+    auto view = reader->GetView<std::uint16_t>("schema_version");
+    for (auto const index : reader->GetEntryRange()) {
+      version = std::max(version, view(index));
     }
-  });
+  }
+  if (version > kJobProvenanceSchemaVersion) {
+    throw error("has records of schema version " + std::to_string(version) +
+                ", newer than the " +
+                std::to_string(kJobProvenanceSchemaVersion) +
+                " this data-model knows");
+  }
 
   auto entry = reader->CreateEntry();
   JobProvenance row;
-  visit_fields(row, [&entry](std::string_view field, auto& member) {
-    entry->BindRawPtr(field, &member);
+  visit_fields(row, [&](std::string_view field, auto& member,
+                        std::uint16_t since) {
+    if (has_field(field)) {
+      entry->BindRawPtr(field, &member);
+    } else if (since <= version) {
+      throw error("has no field '" + std::string{field} +
+                  "' of schema version " + std::to_string(version) +
+                  "; it was merged from files of different schema versions, "
+                  "or written with a broken schema");
+    }
   });
 
   std::vector<JobProvenance> records;
   records.reserve(reader->GetNEntries());
   for (auto const index : reader->GetEntryRange()) {
     reader->LoadEntry(index, *entry);
-    if (row.schema_version > kJobProvenanceSchemaVersion) {
-      throw std::runtime_error{
-          "SHiP::io::read_provenance: '" + std::string{name} + "' in '" + path +
-          "' entry " + std::to_string(index) + " has schema version " +
-          std::to_string(row.schema_version) + ", newer than the " +
-          std::to_string(kJobProvenanceSchemaVersion) +
-          " this data-model knows"};
-    }
     records.push_back(row);
   }
   return records;
@@ -194,12 +219,26 @@ void add_input(JobProvenance& job, std::vector<JobProvenance>& ancestors,
 void write_provenance(std::string const& path, JobProvenance const& job,
                       std::vector<JobProvenance> const& ancestors) {
   auto file = open_file(path, "UPDATE");
+  // Checked before writing anything, so that a failure below never removes
+  // records that were already there.
+  for (auto const name : {kProvenanceNTuple, kAncestorsNTuple}) {
+    if (file->GetKey(std::string{name}.c_str()) != nullptr) {
+      throw std::runtime_error{"SHiP::io::write_provenance: '" + path +
+                               "' already has '" + std::string{name} + "'"};
+    }
+  }
   try {
     write_records(*file, kProvenanceNTuple, {job});
     // Written even when empty, so that every output has the same layout and
     // hadd never meets a file that lacks one of the two RNTuples.
     write_records(*file, kAncestorsNTuple, ancestors);
   } catch (std::exception const& e) {
+    // Two RNTuples cannot be committed atomically. Remove whatever got
+    // written, so the file reads as having no provenance instead of half of
+    // it; read_provenance refuses a file with only one of the two.
+    for (auto const name : {kProvenanceNTuple, kAncestorsNTuple}) {
+      file->Delete((std::string{name} + ";*").c_str());
+    }
     throw std::runtime_error{"SHiP::io::write_provenance: writing to '" + path +
                              "' failed: " + e.what()};
   }
@@ -208,6 +247,18 @@ void write_provenance(std::string const& path, JobProvenance const& job,
 
 FileProvenance read_provenance(std::string const& path) {
   auto file = open_file(path, "READ");
+  bool const has_jobs =
+      file->GetKey(std::string{kProvenanceNTuple}.c_str()) != nullptr;
+  bool const has_ancestors =
+      file->GetKey(std::string{kAncestorsNTuple}.c_str()) != nullptr;
+  if (has_jobs != has_ancestors) {
+    throw std::runtime_error{
+        "SHiP::io::read_provenance: '" + path + "' has '" +
+        std::string{has_jobs ? kProvenanceNTuple : kAncestorsNTuple} +
+        "' but not '" +
+        std::string{has_jobs ? kAncestorsNTuple : kProvenanceNTuple} +
+        "'; its provenance is incomplete"};
+  }
   FileProvenance provenance;
   provenance.jobs = read_records(*file, kProvenanceNTuple, path);
   provenance.ancestors = read_records(*file, kAncestorsNTuple, path);
