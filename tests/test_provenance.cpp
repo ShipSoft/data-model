@@ -243,6 +243,19 @@ bool test_schema_mismatch() {
               throws([&missing] { (void)SHiP::io::read_provenance(missing); },
                      "has no field 'parent_job_uuids'"));
 
+  // Version 0 predates every field, so a max-only check would let the missing
+  // fields through as defaults.
+  std::string const zero = "test_provenance_version_zero.root";
+  write_events(zero, 1);
+  {
+    std::unique_ptr<TFile> file{TFile::Open(zero.c_str(), "UPDATE")};
+    append_partial(*file, "provenance", 0);
+    append_partial(*file, "provenance_ancestors", 0);
+  }
+  ok &= check("schema version 0 is refused",
+              throws([&zero] { (void)SHiP::io::read_provenance(zero); },
+                     "unsupported schema version 0"));
+
   std::string const newer = "test_provenance_newer.root";
   write_events(newer, 1);
   auto job = make_job("aegir", 1, std::nullopt);
