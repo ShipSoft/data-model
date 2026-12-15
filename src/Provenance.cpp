@@ -40,6 +40,8 @@ namespace {
 // new version, and into JobProvenance in the same change, with a
 // kJobProvenanceSchemaVersion bump. Records of an older version then read
 // with the newer fields at their defaults.
+constexpr std::uint16_t kOldestSchemaVersion = 1;
+
 template <typename Record, typename F>
 void visit_fields(Record& record, F const& visit) {
   visit("schema_version", record.schema_version, 1);
@@ -119,18 +121,26 @@ std::vector<JobProvenance> read_records(TFile& file, std::string_view name,
   if (!has_field("schema_version")) {
     throw error("has no field 'schema_version'");
   }
+  // Each record is checked on its own: a record of version 0 next to one of
+  // version 1 would otherwise pass, with its missing fields read as defaults.
+  // An empty RNTuple keeps version 0 and has no records to default.
   std::uint16_t version = 0;
   {
     auto view = reader->GetView<std::uint16_t>("schema_version");
     for (auto const index : reader->GetEntryRange()) {
-      version = std::max(version, view(index));
+      auto const record_version = view(index);
+      if (record_version < kOldestSchemaVersion) {
+        throw error("has a record of unsupported schema version " +
+                    std::to_string(record_version));
+      }
+      if (record_version > kJobProvenanceSchemaVersion) {
+        throw error("has records of schema version " +
+                    std::to_string(record_version) + ", newer than the " +
+                    std::to_string(kJobProvenanceSchemaVersion) +
+                    " this data-model knows");
+      }
+      version = std::max(version, record_version);
     }
-  }
-  if (version > kJobProvenanceSchemaVersion) {
-    throw error("has records of schema version " + std::to_string(version) +
-                ", newer than the " +
-                std::to_string(kJobProvenanceSchemaVersion) +
-                " this data-model knows");
   }
 
   auto entry = reader->CreateEntry();
@@ -242,7 +252,13 @@ void write_provenance(std::string const& path, JobProvenance const& job,
     throw std::runtime_error{"SHiP::io::write_provenance: writing to '" + path +
                              "' failed: " + e.what()};
   }
+  // Close writes the keys list and the header, and reports a failure there
+  // only through kWriteError.
   file->Close();
+  if (file->TestBit(TFile::kWriteError)) {
+    throw std::runtime_error{"SHiP::io::write_provenance: writing to '" + path +
+                             "' failed when closing the file"};
+  }
 }
 
 FileProvenance read_provenance(std::string const& path) {
