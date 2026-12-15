@@ -79,7 +79,8 @@ void write_records(TFile& file, std::string_view name,
     row = record;
     writer->Fill(*entry);
   }
-  // Destroying the writer commits the RNTuple and writes its anchor.
+  // Commit explicitly: the writer's destructor would only log a failure.
+  writer->CommitDataset();
 }
 
 std::vector<JobProvenance> read_records(TFile& file, std::string_view name,
