@@ -1,5 +1,7 @@
 # SHiP Data Model
 
+[![codecov](https://codecov.io/gh/ShipSoft/data-model/graph/badge.svg)](https://codecov.io/gh/ShipSoft/data-model)
+
 Event data model for the SHiP experiment, providing C++ data classes with ROOT dictionary support.
 
 ## Documentation
