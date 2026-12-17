@@ -1,4 +1,5 @@
 /// Write the frozen reconstruction fixture (see tests/data/README.md).
+/// Also write the non-frozen reco_current.root for the round trip test.
 ///
 /// The reference files written by write_reference carry no TrackFitResult and
 /// no detector wrapper, so this writes them separately: one RNTuple `trackfits`

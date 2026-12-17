@@ -8,6 +8,10 @@
 // dependency. Bump the version in the same change as any layout
 // modification (member added/removed/renamed/retyped).
 //
+// Member comments must not start with `[` (after `//` or `///<`): ROOT reads
+// that as an array dimension and folds it into the class checksum, so units
+// go at the end ("///< smoothed time [ns]").
+//
 // Numbering starts at 2: rootcling already emits 1 for classes without
 // ClassDef, and TClass reports that back as -1, so `version(1)` is
 // indistinguishable from no version at all.
@@ -20,6 +24,10 @@
 // 4 = CaloHit with its SiPM channel members (after v0.6.0).
 // 5 for MCParticle and 4 for SimParticle = the snake_case layout plus
 // `weight`.
+// 4 = TrackFitResult with per-state times (`input_measurements_t`,
+// `fitted_measurements_t`, `residuals_t`) and `time` redefined as the
+// smoothed time at the reference surface (after v0.6.0); files written
+// before then have `time` reset on read (see its rules below).
 //
 // The `#pragma read` rules below keep files written before the snake_case
 // field renames (data-model <= v0.5.0) readable: each rule maps an on-disk
@@ -139,10 +147,16 @@
 #pragma read sourceClass="SHiP::CaloHit" targetClass="SHiP::CaloHit" checksum="[131472077]" source="" target="channel,n_photoelectrons,adc" code="{ SHiP::CaloHit const defaults; channel = defaults.channel; n_photoelectrons = defaults.n_photoelectrons; adc = defaults.adc; }"
 
 // Reconstruction
-#pragma link C++ options=version(3) class SHiP::TrackFitResult+;
+#pragma link C++ options=version(4) class SHiP::TrackFitResult+;
 #pragma link C++ class std::vector<SHiP::TrackFitResult>+;
-// TrackFitResult layout eras: v0.3.0-v0.5.0 = 3517659236 (0xd1ab3864)
-#pragma read sourceClass="SHiP::TrackFitResult" targetClass="SHiP::TrackFitResult" checksum="[3517659236]" source="std::int32_t nMeas; std::int32_t fitStatus; double qoverp; std::array<double,3> refLoc; std::vector<double> inputMeasurementsX; std::vector<double> inputMeasurementsY; std::vector<double> fittedMeasurementsX; std::vector<double> fittedMeasurementsY; std::vector<double> residualsX; std::vector<double> residualsY" target="n_meas,fit_status,q_over_p,ref_loc,input_measurements_x,input_measurements_y,fitted_measurements_x,fitted_measurements_y,residuals_x,residuals_y" code="{ n_meas = onfile.nMeas; fit_status = onfile.fitStatus; q_over_p = onfile.qoverp; ref_loc = onfile.refLoc; input_measurements_x = onfile.inputMeasurementsX; input_measurements_y = onfile.inputMeasurementsY; fitted_measurements_x = onfile.fittedMeasurementsX; fitted_measurements_y = onfile.fittedMeasurementsY; residuals_x = onfile.residualsX; residuals_y = onfile.residualsY; }"
+// TrackFitResult layout eras: v0.3.0-v0.5.0 = 3517659236 (0xd1ab3864),
+// v0.6.0 = 1887918551 (0x708759d7, version 3). Before v0.7.0 `time` was the
+// time of the earliest unfitted state, wherever that was; since v0.7.0 it is
+// the smoothed time at the reference surface. Old values must not pass for
+// new ones, so both rules below reset `time` instead of reading it. The `*_t`
+// vectors added in v0.7.0 read back empty.
+#pragma read sourceClass="SHiP::TrackFitResult" targetClass="SHiP::TrackFitResult" checksum="[1887918551]" source="" target="time" code="{ time = 0; }"
+#pragma read sourceClass="SHiP::TrackFitResult" targetClass="SHiP::TrackFitResult" checksum="[3517659236]" source="std::int32_t nMeas; std::int32_t fitStatus; double qoverp; std::array<double,3> refLoc; std::vector<double> inputMeasurementsX; std::vector<double> inputMeasurementsY; std::vector<double> fittedMeasurementsX; std::vector<double> fittedMeasurementsY; std::vector<double> residualsX; std::vector<double> residualsY" target="n_meas,fit_status,q_over_p,time,ref_loc,input_measurements_x,input_measurements_y,fitted_measurements_x,fitted_measurements_y,residuals_x,residuals_y" code="{ n_meas = onfile.nMeas; fit_status = onfile.fitStatus; q_over_p = onfile.qoverp; time = 0; ref_loc = onfile.refLoc; input_measurements_x = onfile.inputMeasurementsX; input_measurements_y = onfile.inputMeasurementsY; fitted_measurements_x = onfile.fittedMeasurementsX; fitted_measurements_y = onfile.fittedMeasurementsY; residuals_x = onfile.residualsX; residuals_y = onfile.residualsY; }"
 #pragma link C++ options=version(3) class SHiP::RecParticle+;
 #pragma link C++ class std::vector<SHiP::RecParticle>+;
 // RecParticle layout eras: v0.1.0-v0.2.0 = 2059331417 (0x7abee759),

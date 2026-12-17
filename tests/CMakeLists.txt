@@ -80,8 +80,8 @@ foreach(ref IN LISTS reference_files)
     endif()
 endforeach()
 
-# The reconstruction fixture: TrackFitResult and a detector wrapper, which the
-# reference files above do not carry. One test per RNTuple in the file.
+# The reconstruction fixtures: TrackFitResult and a detector wrapper, which the
+# reference files above do not carry. One test per RNTuple per fixture.
 add_executable(write_reco_fixture write_reco_fixture.cpp)
 target_link_libraries(
     write_reco_fixture
@@ -94,16 +94,37 @@ target_link_libraries(
     PRIVATE ${link_dictionary} ROOT::Core ROOT::RIO ROOT::ROOTNTuple
 )
 
-set(reco_fixture ${CMAKE_CURRENT_SOURCE_DIR}/data/reco_fixture_v0.5.0.root)
+foreach(version IN ITEMS v0.5.0 v0.6.0)
+    set(reco_fixture
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/reco_fixture_${version}.root
+    )
+    foreach(ntuple IN ITEMS trackfits wrappers)
+        add_test(
+            NAME compat_read_reco_${ntuple}_${version}
+            COMMAND test_read_reco_fixture ${reco_fixture} ${ntuple}
+        )
+    endforeach()
+endforeach()
+# The v0.5.0 wrappers test reads UBTHit through the recHit -> rec_hit rule and
+# compares every rec_hit member, so a read that returns default rec_hits fails
+# here. v0.6.0 already writes rec_hit and needs no rule.
+
+# Round trip of the current layout: write the recipe with this build, then
+# read it back with nothing masked, so members added since v0.5.0 (e.g. the
+# TrackFitResult time vectors) are checked with values, not only as empty.
+set(reco_current ${CMAKE_CURRENT_BINARY_DIR}/reco_current.root)
+add_test(NAME write_reco_current COMMAND write_reco_fixture ${reco_current})
+set_tests_properties(write_reco_current PROPERTIES FIXTURES_SETUP reco_current)
 foreach(ntuple IN ITEMS trackfits wrappers)
     add_test(
-        NAME compat_read_reco_${ntuple}_v0.5.0
-        COMMAND test_read_reco_fixture ${reco_fixture} ${ntuple}
+        NAME roundtrip_reco_${ntuple}
+        COMMAND test_read_reco_fixture ${reco_current} ${ntuple} current
+    )
+    set_tests_properties(
+        roundtrip_reco_${ntuple}
+        PROPERTIES FIXTURES_REQUIRED reco_current
     )
 endforeach()
-# The wrappers test reads UBTHit through the recHit -> rec_hit rule and compares
-# every rec_hit member, so a read that returns default rec_hits fails here.
-
 # The CaloHit fixture: CaloHit as written by v0.6.0, before it gained its own
 # members. Kept apart from the reconstruction fixture (see data/README.md).
 add_executable(write_calo_fixture write_calo_fixture.cpp)
