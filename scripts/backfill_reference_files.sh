@@ -54,5 +54,8 @@ backfill() {
 for tag in v0.1.0 v0.2.0 v0.3.0 v0.4.0; do
     backfill write_reference "${tag}" "reference_${tag}.root"
 done
-backfill write_reco_fixture v0.5.0 reco_fixture_v0.5.0.root
+
+for tag in v0.5.0 v0.6.0; do
+    backfill write_reco_fixture "${tag}" "reco_fixture_${tag}.root"
+done
 backfill write_calo_fixture v0.6.0 calo_fixture_v0.6.0.root

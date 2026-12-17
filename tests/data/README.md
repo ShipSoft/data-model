@@ -37,6 +37,8 @@ model. Two independent safety nets are exercised by ctest (part of
   current schema". Regenerated in the same PR as any event-model change.
 - `reco_fixture_v0.5.0.root` — frozen like the release files, see
   [Reconstruction fixture](#reconstruction-fixture).
+- `reco_fixture_v0.6.0.root` — frozen like the release files, see
+  [Reconstruction fixture](#reconstruction-fixture).
 - `calo_fixture_v0.6.0.root` — frozen like the release files, see
   [CaloHit fixture](#calohit-fixture).
 - `schema_snapshot.txt` — committed schema dump, see above.
@@ -48,15 +50,27 @@ top-level fields `event_header` (v0.4.0+), `mcParticles`, `simHits`,
 ### Reconstruction fixture
 
 The reference files don't contain `TrackFitResult` or any detector wrapper,
-so nothing in them reads those classes back. `reco_fixture_v0.5.0.root`
-covers them for the v0.5.0 layout. It holds two RNTuples with 2 entries
-each: `trackfits`, with a `trackFitResults` field, and `wrappers`, with a
+so nothing in them reads those classes back. `reco_fixture_v0.5.0.root` and
+`reco_fixture_v0.6.0.root` cover them for the v0.5.0 (camelCase) and v0.6.0
+(snake_case) layouts. Each holds two RNTuples with 2 entries each:
+`trackfits`, with a `trackFitResults` field, and `wrappers`, with a
 `ubtHits` field (`UBTHit` stands in for all five wrappers, which share one
-shape). `tests/write_reco_fixture.cpp` wrote it against the v0.5.0 headers
-through `scripts/backfill_reference_files.sh`. It is frozen like the
-reference files. `compat_read_reco_trackfits_v0.5.0` and
-`compat_read_reco_wrappers_v0.5.0` read one RNTuple each, so a failure in
-one class cannot hide the result for the other.
+shape). `tests/write_reco_fixture.cpp` wrote each against its tag's headers
+through `scripts/backfill_reference_files.sh`. They are frozen like the
+reference files. `compat_read_reco_trackfits_<version>` and
+`compat_read_reco_wrappers_<version>` read one RNTuple each, so a failure in
+one class cannot hide the result for the other. The v0.5.0 wrappers test
+reads `rec_hit` through the `recHit` rule in `LinkDef.h`; the v0.6.0 one
+reads it directly.
+
+The fixtures only show that the `*_t` vectors added in v0.7.0 read back
+empty, and that `TrackFitResult::time` reads back as 0 (its meaning changed
+in v0.7.0, so read rules in `LinkDef.h` for both older layouts reset it
+instead of reading it). The
+round-trip tests `roundtrip_reco_trackfits` and `roundtrip_reco_wrappers`
+check them with values: `write_reco_current` writes the recipe with the
+current build to `build/tests/reco_current.root` (not committed), and the
+same reader reads it back with nothing masked.
 
 Since v0.5.0 every persistent class carries an explicit version, declared in
 `include/SHiP/LinkDef.h` as `options=version(N)`. Versions give the I/O
@@ -72,7 +86,10 @@ every class with a renamed member, and version 4 for `MCParticle`.
 `EventHeader` and `SimResult` had no member renamed and stay at version 2.
 `CaloHit` is version 4 since it gained `channel`, `n_photoelectrons` and
 `adc` after v0.6.0. Adding `weight` made `MCParticle` version 5 and
-`SimParticle` version 4.
+`SimParticle` version 4. `TrackFitResult` is version 4 since it gained
+per-state times (`input_measurements_t`, `fitted_measurements_t`,
+`residuals_t`) after v0.6.0, when `time` was also redefined as the smoothed
+time at the reference surface; read rules reset `time` to 0 in older files.
 
 [root-project/root#23146]: https://github.com/root-project/root/issues/23146
 
