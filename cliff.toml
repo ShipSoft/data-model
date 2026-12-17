@@ -18,16 +18,27 @@ body = """
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
             {% if commit.breaking %}[**breaking**] {% endif %}\
             {{ commit.message | upper_first }}\
+            {% if "BREAKING CHANGE:" in commit.raw_message %}
+          @@indent@@{{ commit.raw_message | split(pat="BREAKING CHANGE:") | last | split(pat="\n\n") | first | trim | replace(from="\n", to=" ") }}\
+            {% endif %}\
     {% endfor %}
 {% endfor %}
 """
 trim = true
+# trim strips leading whitespace from every line, so the body marks the
+# continuation line of a breaking change and this puts the indent back.
+postprocessors = [{ pattern = "(?m)^@@indent@@", replace = "  " }]
 
 [git]
 conventional_commits = true
 filter_unconventional = true
 split_commits = false
 commit_parsers = [
+    # aegir event id: added and reverted between v0.6.0 and v0.7.0, so neither
+    # belongs in the changelog. The revert's message does not parse as a
+    # conventional commit, so match both by SHA.
+    { sha = "84b841e01dd66e9017210c8f944e63922c8c548f", skip = true },
+    { sha = "c3dfb641e4599c4a76f5d99af4b69dd5f20be2b3", skip = true },
     { message = "^feat", group = "<!-- 0 -->Features" },
     { message = "^fix", group = "<!-- 1 -->Bug fixes" },
     { message = "^doc", group = "<!-- 3 -->Documentation" },
