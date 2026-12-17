@@ -2,6 +2,64 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-17
+
+### Features
+
+- Add the SiPM channel and its signal to CaloHit
+- Add job provenance records and their RNTuple I/O
+- Add a per-particle weight to MCParticle and SimParticle
+- [**breaking**] Store track fit times per state
+  TrackFitResult::time is now the smoothed time at the reference surface. Files written by v0.6.0 or earlier read it back as 0.
+
+### Bug fixes
+
+- Match the Linux EventHeader checksum on macOS
+- *(tests)* Keep the dictionary linked on macOS
+- *(pixi)* Diff clang-tidy-diff against the merge base
+- *(io)* Commit the provenance RNTuples explicitly
+- *(io)* Read older provenance schemas and guard against partial writes
+- *(io)* Check each provenance schema version and the final file write
+- Read detector hits written with data-model 0.5 or earlier
+
+### Refactor
+
+- Apply clang-tidy's mechanical fixes
+- Format the provenance timestamp with std::format again
+- [**breaking**] Drop the ship namespace alias and the old CMake target names
+  `ship::` no longer resolves; use `SHiP::`. Defining SHIP_NO_DEPRECATED_NAMESPACE_ALIAS has no effect. The CMake targets SHiP::SHiPDataModel and SHiP::SHiPUnits are gone; link SHiP::DataModel and SHiP::Units.
+
+### Documentation
+
+- *(readme)* Require ROOT 6.40 built with C++23
+- Link documentation site from README
+- Describe the provenance layout and the move to RNTuple attributes
+- Check event counts of each input before merging
+- Add a Codecov badge to the README
+- *(tests)* Describe read rules, new versions and weight recipes
+
+### Testing
+
+- Add a frozen v0.6.0 fixture for CaloHit
+- Read the compat files by path now that ROOT 6.42 is required
+- Drop the TTree round-trip test
+
+### Miscellaneous
+
+- Build and test on linux-aarch64
+- Open automated PRs as ship's mate
+- Fail pull requests on new clang-tidy findings
+- Sync shared configs
+- Update pixi lock file
+- Measure test coverage and upload it to Codecov
+- Move pixi lock updates to Renovate
+
+### Build
+
+- Resolve SHiP packages from ship-experiment/stable
+- Lock ROOT 6.42 and drop the compat-read WILL_FAIL marks
+- Require LLVM 20 for the clang-tidy-diff task
+- Require ROOT 6.42 in the installed package config
 ## [0.6.0] - 2026-10-13
 
 ### Bug fixes
@@ -15,9 +73,12 @@ All notable changes to this project will be documented in this file.
 ### Refactor
 
 - [**breaking**] Use snake_case for data-model field names
+  struct member fields and QuantityView accessor functions are renamed from lowerCamelCase to snake_case (e.g. detectorId -> detector_id, energyDeposit -> energy_deposit, ipPV -> ip_pv, setIpPV -> set_ip_pv). Downstream code and persisted ROOT branch names must be updated accordingly.
 - [**breaking**] Use snake_case for the free functions in the public headers
+  quantityOf -> quantity_of, vecOf -> vec_of, fromSimHit -> from_sim_hit, fromSimParticle -> from_sim_particle, mothersAreConsistent -> mothers_are_consistent, mothersArePopulated -> mothers_are_populated.
 - *(tests)* Derive dictionary classes without hardcoding the namespace
 - [**breaking**] Put the unit vocabulary in the SHiP namespace
+  `ship`, `ship::units` and `ship::view` are now `SHiP`, `SHiP::units` and `SHiP::view`. A `namespace ship = SHiP;` alias in SHiP/Units.hpp keeps existing uses compiling until 0.7.0; define SHIP_NO_DEPRECATED_NAMESPACE_ALIAS to opt out. The CMake targets SHiP::SHiPDataModel and SHiP::SHiPUnits are now SHiP::DataModel and SHiP::Units, with the old names kept as forwarding imported targets until 0.7.0.
 
 ### Documentation
 

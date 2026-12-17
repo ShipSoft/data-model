@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below.
 title: SHiP Data Model
-version: 0.6.0
-date-released: "2026-10-13"
+version: 0.7.0
+date-released: "2026-12-17"
 url: https://github.com/ShipSoft/data-model
 repository-code: https://github.com/ShipSoft/data-model
 type: software
