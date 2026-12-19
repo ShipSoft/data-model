@@ -31,5 +31,7 @@ struct TrackFitResult {
   std::vector<double> residuals_x;  ///< measured - smoothed loc0 [mm]
   std::vector<double> residuals_y;  ///< measured - smoothed loc1 [mm]
   std::vector<double> residuals_t;  ///< measured - smoothed time [ns]
+
+  bool operator==(TrackFitResult const&) const = default;
 };
 }  // namespace SHiP
