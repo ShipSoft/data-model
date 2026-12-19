@@ -9,7 +9,6 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "ROOT/RNTupleReader.hxx"
@@ -21,41 +20,6 @@
 #include "test_utils.hpp"
 
 namespace {
-
-// Neither class defines operator==, so compare member by member here.
-auto members(SHiP::TrackFitResult const& f) {
-  return std::tie(
-      f.n_meas, f.fit_status, f.chi2, f.ndf, f.q_over_p, f.phi, f.theta, f.time,
-      f.ref_loc, f.input_measurements_x, f.input_measurements_y,
-      f.input_measurements_t, f.fitted_measurements_x, f.fitted_measurements_y,
-      f.fitted_measurements_t, f.residuals_x, f.residuals_y, f.residuals_t);
-}
-
-bool same(std::vector<SHiP::TrackFitResult> const& a,
-          std::vector<SHiP::TrackFitResult> const& b) {
-  if (a.size() != b.size()) {
-    return false;
-  }
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    if (members(a[i]) != members(b[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool same(std::vector<SHiP::UBTHit> const& a,
-          std::vector<SHiP::UBTHit> const& b) {
-  if (a.size() != b.size()) {
-    return false;
-  }
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    if (!(a[i].rec_hit == b[i].rec_hit)) {
-      return false;
-    }
-  }
-  return true;
-}
 
 // The fixtures were written by v0.5.0 and v0.6.0: members added since then
 // (in v0.7.0) must read back default-initialized, so mask them out of the
@@ -83,11 +47,6 @@ void maskToFixture(std::vector<SHiP::CaloHit>& hits) {
   }
 }
 
-bool same(std::vector<SHiP::CaloHit> const& expected,
-          std::vector<SHiP::CaloHit> const& actual) {
-  return expected == actual;
-}
-
 template <typename T>
 bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
                   std::vector<T> (*make)(int), bool current) {
@@ -102,7 +61,7 @@ bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
     }
     ok &= SHiP::test::check(
         std::string(field) + " (entry " + std::to_string(i) + ")", true,
-        same(expected, *value));
+        expected == *value);
   }
   return ok;
 }
