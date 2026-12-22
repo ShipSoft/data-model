@@ -94,16 +94,24 @@ target_link_libraries(
     PRIVATE ${link_dictionary} ROOT::Core ROOT::RIO ROOT::ROOTNTuple
 )
 
-foreach(version IN ITEMS v0.5.0 v0.6.0)
-    set(reco_fixture
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/reco_fixture_${version}.root
-    )
-    foreach(ntuple IN ITEMS trackfits wrappers)
-        add_test(
-            NAME compat_read_reco_${ntuple}_${version}
-            COMMAND test_read_reco_fixture ${reco_fixture} ${ntuple}
-        )
-    endforeach()
+# Like the reference files, the fixtures are found by glob, so the ones
+# scripts/release.sh adds are picked up on reconfigure.
+file(
+    GLOB reco_fixtures
+    CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/data/reco_fixture_v*.root"
+)
+foreach(reco_fixture IN LISTS reco_fixtures)
+    if(reco_fixture MATCHES "reco_fixture_(v[0-9]+\\.[0-9]+\\.[0-9]+)\\.root$")
+        set(version ${CMAKE_MATCH_1})
+        foreach(ntuple IN ITEMS trackfits wrappers)
+            add_test(
+                NAME compat_read_reco_${ntuple}_${version}
+                COMMAND
+                    test_read_reco_fixture ${reco_fixture} ${ntuple} ${version}
+            )
+        endforeach()
+    endif()
 endforeach()
 # The v0.5.0 wrappers test reads UBTHit through the recHit -> rec_hit rule and
 # compares every rec_hit member, so a read that returns default rec_hits fails
@@ -125,19 +133,27 @@ foreach(ntuple IN ITEMS trackfits wrappers)
         PROPERTIES FIXTURES_REQUIRED reco_current
     )
 endforeach()
-# The CaloHit fixture: CaloHit as written by v0.6.0, before it gained its own
-# members. Kept apart from the reconstruction fixture (see data/README.md).
+# The CaloHit fixtures, from v0.6.0 (before CaloHit gained its own members)
+# on. Kept apart from the reconstruction fixtures (see data/README.md).
 add_executable(write_calo_fixture write_calo_fixture.cpp)
 target_link_libraries(
     write_calo_fixture
     PRIVATE ${link_dictionary} ROOT::Core ROOT::RIO ROOT::ROOTNTuple
 )
-add_test(
-    NAME compat_read_calo_v0.6.0
-    COMMAND
-        test_read_reco_fixture
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/calo_fixture_v0.6.0.root calo
+file(
+    GLOB calo_fixtures
+    CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/data/calo_fixture_v*.root"
 )
+foreach(calo_fixture IN LISTS calo_fixtures)
+    if(calo_fixture MATCHES "calo_fixture_(v[0-9]+\\.[0-9]+\\.[0-9]+)\\.root$")
+        set(version ${CMAKE_MATCH_1})
+        add_test(
+            NAME compat_read_calo_${version}
+            COMMAND test_read_reco_fixture ${calo_fixture} calo ${version}
+        )
+    endif()
+endforeach()
 
 # The snapshot tool needs the list of dictionary classes; derive it from
 # LinkDef.h so newly linked classes enter the snapshot automatically.
