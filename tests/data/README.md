@@ -13,9 +13,10 @@ model. Two independent safety nets are exercised by ctest (part of
    again, and does not construct the elements of a class it considers
    trivially constructible (`SimParticle`). Such a member therefore needs a
    read rule in `include/SHiP/LinkDef.h`, scoped to the checksums of the
-   older layouts, that sets it (see `weight`). The compat reads load every
-   entry into vectors whose elements already hold a non-default `weight`,
-   so a missing rule for it fails the test.
+   older layouts, that sets it (see `weight`, `mothers`, `geometry_node_id`
+   and `hits`). The compat reads load every entry into vectors whose
+   elements already hold non-default values in these members, so a missing
+   rule fails the test.
 2. **Schema snapshot** (`schema_snapshot`): `schema_snapshot.txt` is a text
    dump of the persistent schema (TClass layout of every dictionary class +
    the RNTuple field tree). CI fails on *any* schema change — even a

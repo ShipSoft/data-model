@@ -84,6 +84,9 @@
 // without constructing them again, so a member missing on disk would keep
 // whatever an element held before (a weight from an earlier entry or file).
 #pragma read sourceClass="SHiP::MCParticle" targetClass="SHiP::MCParticle" checksum="[387412058,1568762686,147975996]" source="" target="weight" code="{ weight = 1.0; }"
+// `mothers` did not exist before v0.5.0 and must read back empty, for the same
+// reason.
+#pragma read sourceClass="SHiP::MCParticle" targetClass="SHiP::MCParticle" checksum="[387412058]" source="" target="mothers" code="{ mothers.clear(); }"
 
 // Simulation
 #pragma link C++ options=version(3) class SHiP::SimHit+;
@@ -95,6 +98,9 @@
 //                     v0.4.0-v0.5.0 (adds geometryNodeId) = 3911017334 (0xe91d6376)
 #pragma read sourceClass="SHiP::SimHit" targetClass="SHiP::SimHit" checksum="[3449694654,3911017334]" source="std::int32_t detectorId; std::int32_t trackId; std::int32_t pdgCode; double energyDeposit; double pathLength" target="detector_id,track_id,pdg_code,energy_deposit,path_length" code="{ detector_id = onfile.detectorId; track_id = onfile.trackId; pdg_code = onfile.pdgCode; energy_deposit = onfile.energyDeposit; path_length = onfile.pathLength; }"
 #pragma read sourceClass="SHiP::SimHit" targetClass="SHiP::SimHit" checksum="[3911017334]" source="std::int32_t geometryNodeId" target="geometry_node_id" code="{ geometry_node_id = onfile.geometryNodeId; }"
+// `geometry_node_id` did not exist before v0.4.0 and must read back as 0,
+// also in an element reused from an earlier entry (see MCParticle above).
+#pragma read sourceClass="SHiP::SimHit" targetClass="SHiP::SimHit" checksum="[3449694654]" source="" target="geometry_node_id" code="{ geometry_node_id = 0; }"
 // SimParticle layout eras: v0.1.0-v0.5.0 = 4053157024 (0xf19644a0),
 //                          v0.6.0 (snake_case) = 3174449066 (0xbd363faa)
 #pragma read sourceClass="SHiP::SimParticle" targetClass="SHiP::SimParticle" checksum="[4053157024]" source="std::int32_t trackId; std::int32_t parentId; std::int32_t pdgCode; std::int32_t creatorProcess" target="track_id,parent_id,pdg_code,creator_process" code="{ track_id = onfile.trackId; parent_id = onfile.parentId; pdg_code = onfile.pdgCode; creator_process = onfile.creatorProcess; }"
@@ -162,4 +168,7 @@
 // RecParticle layout eras: v0.1.0-v0.2.0 = 2059331417 (0x7abee759),
 //                          v0.3.0-v0.5.0 (adds hits) = 3910067879 (0xe90ee6a7)
 #pragma read sourceClass="SHiP::RecParticle" targetClass="SHiP::RecParticle" checksum="[2059331417,3910067879]" source="std::int32_t trackId; std::int32_t parentId; std::int32_t pdgCode; std::int32_t creatorProcess; double ipPV" target="track_id,parent_id,pdg_code,creator_process,ip_pv" code="{ track_id = onfile.trackId; parent_id = onfile.parentId; pdg_code = onfile.pdgCode; creator_process = onfile.creatorProcess; ip_pv = onfile.ipPV; }"
+// `hits` did not exist before v0.3.0 and must read back empty, also in an
+// element reused from an earlier entry (see MCParticle above).
+#pragma read sourceClass="SHiP::RecParticle" targetClass="SHiP::RecParticle" checksum="[2059331417]" source="" target="hits" code="{ hits.clear(); }"
 #endif
