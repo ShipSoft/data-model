@@ -58,7 +58,7 @@ reader sees depends on how it reads them:
 | `UBTHit`, `SBTHit`, `TimeDetHit`, `StrawTubesHit`, `CaloHit` | `recHit` | `rec_hit` |
 
 `EventHeader` and `SimResult` kept their member names. Members not listed,
-such as `vertex`, `momentum`, `energy`, `time` or `mothers`, are unchanged.
+such as `vertex`, `momentum`, `energy` or `mothers`, are unchanged.
 `TrackFitResult::time` kept its name, but 0.7.0 changed its meaning to the
 smoothed time at the reference surface. The library reads it back as 0 from
 files written by 0.6.0 or earlier, so a 0 there does not mean the stored time
