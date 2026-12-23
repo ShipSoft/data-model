@@ -13,7 +13,10 @@ reader sees depends on how it reads them:
 - **C++ and PyROOT with the data-model library** load the objects into the
   current classes. Read rules in `include/SHiP/LinkDef.h` map each old name to
   the new one, so `p.pdg_code` works for old and new files alike. The rules
-  need ROOT 6.42 or later and RNTuple; TTree is not supported.
+  need ROOT 6.42 or later and RNTuple; TTree is not supported. One exception:
+  0.6.0 itself cannot read the old `recHit` member of the detector hit
+  classes (`UBTHit`, `SBTHit`, `TimeDetHit`, `StrawTubesHit`, `CaloHit`) and
+  stops with a `Fatal` error. Use 0.7.0 or later for those files.
 - **Tools that read the columns without the library** (uproot, or
   RDataFrame column names) see the names that are on disk: camelCase in files
   from 0.5.0 and earlier, snake_case from 0.6.0 on. Code that reads both needs
@@ -56,6 +59,10 @@ reader sees depends on how it reads them:
 
 `EventHeader` and `SimResult` kept their member names. Members not listed,
 such as `vertex`, `momentum`, `energy`, `time` or `mothers`, are unchanged.
+`TrackFitResult::time` kept its name, but 0.7.0 changed its meaning to the
+smoothed time at the reference surface. The library reads it back as 0 from
+files written by 0.6.0 or earlier, so a 0 there does not mean the stored time
+was 0.
 
 ## Accessors in `SHiP::view`
 
