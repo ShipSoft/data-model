@@ -89,6 +89,10 @@ restore_release_files() {
     if [[ ${status} -eq 0 ]]; then
         return 0
     fi
+    # The provisional files may already be staged for the release commit (when
+    # the commit itself fails); unstage them too, or the next attempt would
+    # stop at the clean-index check.
+    git rm --cached -q --ignore-unmatch -- ${RELEASE_DISCARD[@]+"${RELEASE_DISCARD[@]}"} 2>/dev/null || true
     rm -f ${RELEASE_DISCARD[@]+"${RELEASE_DISCARD[@]}"}
     local file
     for file in ${RELEASE_FILES[@]+"${RELEASE_FILES[@]}"}; do
