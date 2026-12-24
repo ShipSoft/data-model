@@ -89,9 +89,16 @@ target_compile_definitions(
 # The map fields of JobProvenance need the std::map dictionary entries in
 # libSHiPDataModel, but no symbol from it is referenced, so --as-needed would
 # drop the DT_NEEDED entry and the maps would have no collection proxy at run
-# time (ROOT aborts in TGenCollectionProxy). Keep the entry.
+# time (ROOT aborts in TGenCollectionProxy). Keep the entry. Apple's linker has
+# no --as-needed; its counterpart is -dead_strip_dylibs (in conda-forge's
+# LDFLAGS), which keeps a library passed with -needed_library.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(SHiPDataModelIO PRIVATE "LINKER:--no-as-needed")
+elseif(APPLE)
+    target_link_options(
+        SHiPDataModelIO
+        PRIVATE "LINKER:-needed_library,$<TARGET_FILE:SHiPDataModel>"
+    )
 endif()
 
 root_generate_dictionary(
