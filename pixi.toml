@@ -7,9 +7,15 @@
 name = "data-model"
 description = "SHiP event data model"
 channels = ["https://prefix.dev/ship-experiment/stable", "conda-forge"]
-platforms = ["linux-64", "linux-aarch64"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 preview = ["pixi-build"]
 requires-pixi = ">=0.68"
+
+# macOS only. The SHiP packages (mp-units and up) are built for macOS 13.3,
+# the first release whose libc++ has std::to_chars for floating-point values,
+# which std::format needs.
+[system-requirements]
+macos = "13.3"
 
 # Lets downstream dev environments (aegir, ...) consume data-model from
 # source: `shipdatamodel = { path = "../data-model" }`. Mirrors
@@ -47,7 +53,6 @@ root_cxx_standard = "==23"
 mp-units = ">=2.5"
 
 [dependencies]
-cxx-compiler = "*"
 cmake = ">=3.24"
 ninja = "*"
 git = "*"
@@ -74,6 +79,17 @@ mp-units = ">=2.5"
 # for a split when relocking.
 clang = ">=20"
 clang-tools = ">=20"
+
+# The compiler. On macOS, conda-forge's root_base needs the libc++ 20 headers
+# its cling was built with (libcxx-devel 20.*), and no cxx-compiler build
+# pairs with clang 20: 1.11 brings clang 19, 2.0 clang 21. So macOS takes
+# clang 20's compiler packages directly. Move it when root_base does.
+[target.linux.dependencies]
+cxx-compiler = "*"
+
+[target.osx-arm64.dependencies]
+clang_osx-arm64 = "20.*"
+clangxx_osx-arm64 = "20.*"
 
 [tasks]
 # BUILD_TESTING is pinned on: this is the build directory the compat suite
@@ -201,4 +217,7 @@ mkdir -p coverage/html \
 [environments]
 default = { solve-group = "default" }
 coverage = { features = ["coverage"], solve-group = "default" }
-lint = { features = ["lint"] }
+# Without the default feature: the hooks only use the lint tools, and on
+# macOS the default feature's clang 20 would hold clang-tools, and with it
+# clang-format, at 20 instead of the 23 the hooks need.
+lint = { features = ["lint"], no-default-feature = true }
