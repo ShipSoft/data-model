@@ -111,7 +111,7 @@ update-reference-head = { cmd = "build/tests/write_reference tests/data/referenc
 # patterns in .clang-tidy. These use TOML literal strings so the backslashes
 # survive.
 clang-tidy = { cmd = '''
-run-clang-tidy -p build -j $(nproc) -quiet \
+run-clang-tidy -p build -j $(getconf _NPROCESSORS_ONLN) -quiet \
     -source-filter '^(?!.*(/G__|Dict[.]cxx|/_deps/|/CMakeFiles/)).*' \
     -extra-arg=-isystem$CONDA_PREFIX/include
 ''', depends-on = ["build"] }
@@ -133,12 +133,14 @@ run-clang-tidy -p build -j $(nproc) -quiet \
 clang-tidy-diff = { cmd = '''
 git diff --unified=0 --diff-filter=d --merge-base origin/main -- '*.cpp' '*.hpp' '*.cxx' '*.h' \
     > build/clang-tidy-diff.patch \
-  && python $CONDA_PREFIX/share/clang/clang-tidy-diff.py -p1 -path build -j $(nproc) \
+  && python $CONDA_PREFIX/share/clang/clang-tidy-diff.py -p1 -path build -j $(getconf _NPROCESSORS_ONLN) \
       -quiet -only-check-in-db -extra-arg=-isystem$CONDA_PREFIX/include \
       < build/clang-tidy-diff.patch
 ''', depends-on = ["build"] }
 
 [feature.lint.dependencies]
+# install-hooks runs git, and the lint environment has no default feature.
+git = "*"
 prek = ">=0.6.1"
 python = ">=3.11"
 clang-format = "23.*"
@@ -205,7 +207,7 @@ mkdir -p coverage/html \
     --gcov-executable gcov \
     --filter 'include/' \
     --exclude-throw-branches --exclude-unreachable-branches \
-    -j $(nproc) \
+    -j $(getconf _NPROCESSORS_ONLN) \
     --cobertura coverage/coverage.xml \
     --json-summary-pretty --json-summary coverage/summary.json \
     --markdown-summary coverage/summary.md \
