@@ -89,7 +89,7 @@ cxx-compiler = "*"
 
 [target.osx-arm64.dependencies]
 clang_osx-arm64 = "20.*"
-clangxx_osx-arm64 = "20.*"
+clangxx_osx-arm64 = "23.*"
 
 [tasks]
 # BUILD_TESTING is pinned on: this is the build directory the compat suite
