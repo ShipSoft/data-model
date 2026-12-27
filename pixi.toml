@@ -88,7 +88,7 @@ clang-tools = ">=20"
 cxx-compiler = "*"
 
 [target.osx-arm64.dependencies]
-clang_osx-arm64 = "20.*"
+clang_osx-arm64 = "23.*"
 clangxx_osx-arm64 = "20.*"
 
 [tasks]
