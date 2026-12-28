@@ -178,21 +178,46 @@ int main(int argc, char* const* argv) {
     }
   };
 
-  // Every entry is read into vectors whose elements already hold a weight
-  // other than 1. ROOT reuses such elements without constructing them again,
-  // so a file without `weight` reads back 1 only if a read rule sets it.
+  // Every entry is read into vectors whose elements already hold values other
+  // than the defaults in every member a file may lack. ROOT reuses such
+  // elements without constructing them again, so a file without the member
+  // reads back the default only if a read rule sets it.
   auto const poisonWeights = [](auto& particles, std::size_t size) {
     particles.assign(size, {});
     for (auto& p : particles) {
       p.weight = 42.0;
     }
   };
+  auto const poisonMothers = [](std::vector<SHiP::MCParticle>& particles) {
+    for (auto& p : particles) {
+      p.mothers = {42};
+    }
+  };
+  auto const poisonGeometryNodeIds = [](std::vector<SHiP::SimHit>& hits,
+                                        std::size_t size) {
+    hits.assign(size, {});
+    for (auto& h : hits) {
+      h.geometry_node_id = 42;
+    }
+  };
+  auto const poisonHits = [](std::vector<SHiP::RecParticle>& particles,
+                             std::size_t size) {
+    particles.assign(size, {});
+    for (auto& p : particles) {
+      p.hits.assign(1, {});
+    }
+  };
 
   for (int i = 0; i < SHiP::ref::kEntries; ++i) {
     poisonWeights(*mcParticles, SHiP::ref::makeMCParticles(i).size());
+    poisonMothers(*mcParticles);
     poisonWeights(*simParticles, SHiP::ref::makeSimParticles(i).size());
     poisonWeights(simResult->particles,
                   SHiP::ref::makeSimResult(i).particles.size());
+    poisonGeometryNodeIds(*simHits, SHiP::ref::makeSimHits(i).size());
+    poisonGeometryNodeIds(simResult->hits,
+                          SHiP::ref::makeSimResult(i).hits.size());
+    poisonHits(*recParticles, SHiP::ref::makeRecParticles(i).size());
     reader->LoadEntry(i);
     std::string const suffix =
         " (" + versionLabel + ", entry " + std::to_string(i) + ")";
