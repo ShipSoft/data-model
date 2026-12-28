@@ -35,12 +35,10 @@ model. Two independent safety nets are exercised by ctest (part of
   not the historical ROOT versions.
 - `reference_head.root` — tracks `main`; asserts "current code reads the
   current schema". Regenerated in the same PR as any event-model change.
-- `reco_fixture_v0.5.0.root` — frozen like the release files, see
-  [Reconstruction fixture](#reconstruction-fixture).
-- `reco_fixture_v0.6.0.root` — frozen like the release files, see
-  [Reconstruction fixture](#reconstruction-fixture).
-- `calo_fixture_v0.6.0.root` — frozen like the release files, see
-  [CaloHit fixture](#calohit-fixture).
+- `reco_fixture_v<X.Y.Z>.root` (from v0.5.0) — frozen like the release
+  files, see [Reconstruction fixture](#reconstruction-fixture).
+- `calo_fixture_v<X.Y.Z>.root` (from v0.6.0) — frozen like the release
+  files, see [CaloHit fixture](#calohit-fixture).
 - `schema_snapshot.txt` — committed schema dump, see above.
 
 Each reference file is an RNTuple named `events` with 2 entries and
@@ -50,23 +48,27 @@ top-level fields `event_header` (v0.4.0+), `mcParticles`, `simHits`,
 ### Reconstruction fixture
 
 The reference files don't contain `TrackFitResult` or any detector wrapper,
-so nothing in them reads those classes back. `reco_fixture_v0.5.0.root` and
-`reco_fixture_v0.6.0.root` cover them for the v0.5.0 (camelCase) and v0.6.0
-(snake_case) layouts. Each holds two RNTuples with 2 entries each:
+so nothing in them reads those classes back. `reco_fixture_v<X.Y.Z>.root`
+covers them for each release from v0.5.0 (camelCase), v0.6.0 (snake_case)
+and v0.7.0 (per-state times) on. Each holds two RNTuples with 2 entries each:
 `trackfits`, with a `trackFitResults` field, and `wrappers`, with a
 `ubtHits` field (`UBTHit` stands in for all five wrappers, which share one
-shape). `tests/write_reco_fixture.cpp` wrote each against its tag's headers
-through `scripts/backfill_reference_files.sh`. They are frozen like the
-reference files. `compat_read_reco_trackfits_<version>` and
+shape). `tests/write_reco_fixture.cpp` wrote the v0.5.0 to v0.7.0 fixtures
+against their tags' headers through `scripts/backfill_reference_files.sh`;
+`scripts/release.sh` writes the fixture of each later release. They are
+frozen like the reference files, and the tests find them with a glob.
+`compat_read_reco_trackfits_<version>` and
 `compat_read_reco_wrappers_<version>` read one RNTuple each, so a failure in
 one class cannot hide the result for the other. The v0.5.0 wrappers test
-reads `rec_hit` through the `recHit` rule in `LinkDef.h`; the v0.6.0 one
-reads it directly.
+reads `rec_hit` through the `recHit` rule in `LinkDef.h`; the later ones
+read it directly.
 
-The fixtures only show that the `*_t` vectors added in v0.7.0 read back
-empty, and that `TrackFitResult::time` reads back as 0 (its meaning changed
-in v0.7.0, so read rules in `LinkDef.h` for both older layouts reset it
-instead of reading it). The
+The test passes the fixture's version to the reader, which masks the members
+the writing release did not have. The v0.5.0 and v0.6.0 fixtures only show
+that the `*_t` vectors added in v0.7.0 read back empty, and that
+`TrackFitResult::time` reads back as 0 (its meaning changed in v0.7.0, so
+read rules in `LinkDef.h` for both older layouts reset it instead of reading
+it). The
 round-trip tests `roundtrip_reco_trackfits` and `roundtrip_reco_wrappers`
 check them with values: `write_reco_current` writes the recipe with the
 current build to `build/tests/reco_current.root` (not committed), and the
@@ -95,22 +97,26 @@ time at the reference surface; read rules reset `time` to 0 in older files.
 
 ### CaloHit fixture
 
-`calo_fixture_v0.6.0.root` holds one RNTuple, `calo`, with 2 entries of a
-`caloHits` field: `CaloHit` in its v0.6.0 layout, which is `rec_hit` alone.
-`tests/write_calo_fixture.cpp` wrote it against the v0.6.0 headers through
-`scripts/backfill_reference_files.sh`, and it is frozen like the reference
-files. `compat_read_calo_v0.6.0` reads it with `test_read_reco_fixture`. It
-is a file of its own rather than a third RNTuple in the reconstruction
-fixture, so that it could be frozen without rewriting that fixture.
+`calo_fixture_v<X.Y.Z>.root` holds one RNTuple, `calo`, with 2 entries of a
+`caloHits` field. In `calo_fixture_v0.6.0.root`, `CaloHit` has its v0.6.0
+layout, which is `rec_hit` alone. `tests/write_calo_fixture.cpp` wrote the
+v0.6.0 and v0.7.0 fixtures against their tags' headers through
+`scripts/backfill_reference_files.sh`; `scripts/release.sh` writes the
+fixture of each later release. They are frozen like the reference files.
+`compat_read_calo_<version>` reads each with `test_read_reco_fixture`. The
+CaloHit fixture is a file of its own rather than a third RNTuple in the
+reconstruction fixture, so that it could be frozen without rewriting that
+fixture.
 
-The members added after v0.6.0 are not in the file and must read back at the
-defaults of a fresh `CaloHit` (`channel` -1, the others 0). RNTuple reads a
+The members added after v0.6.0 are not in the v0.6.0 file and must read back
+at the defaults of a fresh `CaloHit` (`channel` -1, the others 0). RNTuple reads a
 member missing on disk as zero, not as its default member initialiser, so a
 read rule in `LinkDef.h` sets them for the v0.6.0 layout; without it,
 `channel` would read back as 0. The recipe in `reference_values.hpp` gives
 them values (`channel = 300 + 11*i + offset`, `n_photoelectrons = 12.5 + i +
 offset`, `adc = 400 + 25*i + offset`; `rec_hit` comes from
-`makeSimHits(offset + 4)`), which the reader masks for this file. The
+`makeSimHits(offset + 4)`), which the reader masks for the v0.6.0 file and
+checks in the later ones. The
 `rntuple_io` and `ttree_io` round trips check them with values.
 
 ## When a compat test fails in your PR

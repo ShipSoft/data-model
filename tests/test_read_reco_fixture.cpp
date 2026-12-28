@@ -1,14 +1,19 @@
 /// Backward-compatibility test for the frozen reconstruction and CaloHit
 /// fixtures: read one RNTuple of a fixture (`trackfits` or `wrappers` from the
 /// reconstruction fixture, `calo` from the CaloHit fixture) with the current
-/// library and compare against the recipe in reference_values.hpp. With
-/// `current`, read a file this build wrote instead (the round-trip tests). See
-/// tests/data/README.md.
+/// library and compare against the recipe in reference_values.hpp. The third
+/// argument is the fixture's writing version (`vX.Y.Z`), or `current` for a
+/// file this build wrote (the round-trip tests). See tests/data/README.md.
+#include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <system_error>
+#include <tuple>
 #include <vector>
 
 #include "ROOT/RNTupleReader.hxx"
@@ -21,11 +26,10 @@
 
 namespace {
 
-// The fixtures were written by v0.5.0 and v0.6.0: members added since then
-// (in v0.7.0) must read back default-initialized, so mask them out of the
-// expected values (as the mask table in test_read_reference.cpp does for the
-// reference files). `time` is older, but its meaning changed in v0.7.0, so a
-// read rule resets it to 0.
+// In fixtures written before v0.7.0, members added in v0.7.0 must read back
+// default-initialized, so mask them out of the expected values (as the mask
+// table in test_read_reference.cpp does for the reference files). `time` is
+// older, but its meaning changed in v0.7.0, so a read rule resets it to 0.
 void maskToFixture(std::vector<SHiP::TrackFitResult>& fits) {
   for (auto& f : fits) {
     f.time = 0;  // reset by the read rule in LinkDef.h
@@ -38,9 +42,8 @@ void maskToFixture(std::vector<SHiP::TrackFitResult>& fits) {
 
 void maskToFixture(std::vector<SHiP::UBTHit>& /*hits*/) {}
 
-// The CaloHit fixture was written by v0.6.0, when CaloHit held rec_hit only:
-// every member added since must read back at its default, whatever the
-// recipe now gives it.
+// Before v0.7.0, CaloHit held rec_hit only: every member added since must
+// read back at its default, whatever the recipe now gives it.
 void maskToFixture(std::vector<SHiP::CaloHit>& hits) {
   for (auto& h : hits) {
     h = SHiP::CaloHit{.rec_hit = h.rec_hit};
@@ -49,14 +52,14 @@ void maskToFixture(std::vector<SHiP::CaloHit>& hits) {
 
 template <typename T>
 bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
-                  std::vector<T> (*make)(int), bool current) {
+                  std::vector<T> (*make)(int), bool before_v070) {
   auto const value =
       reader.GetModel().GetDefaultEntry().GetPtr<std::vector<T>>(field);
   bool ok = true;
   for (int i = 0; i < SHiP::ref::kEntries; ++i) {
     reader.LoadEntry(i);
     auto expected = make(i);
-    if (!current) {
+    if (before_v070) {
       maskToFixture(expected);
     }
     ok &= SHiP::test::check(
@@ -66,23 +69,54 @@ bool checkEntries(ROOT::RNTupleReader& reader, char const* field,
   return ok;
 }
 
+// Parses `vX.Y.Z`; false if `arg` is not of that form.
+bool parseVersion(std::string_view arg, std::tuple<int, int, int>& out) {
+  if (!arg.starts_with('v')) {
+    return false;
+  }
+  arg.remove_prefix(1);
+  std::array<int, 3> parts{};
+  for (std::size_t i = 0; i < parts.size(); ++i) {
+    auto const [end, error] =
+        std::from_chars(arg.data(), arg.data() + arg.size(), parts.at(i));
+    if (error != std::errc{}) {
+      return false;
+    }
+    arg.remove_prefix(static_cast<std::size_t>(end - arg.data()));
+    if (i + 1 < parts.size()) {
+      if (!arg.starts_with('.')) {
+        return false;
+      }
+      arg.remove_prefix(1);
+    }
+  }
+  if (!arg.empty()) {
+    return false;
+  }
+  out = {parts[0], parts[1], parts[2]};
+  return true;
+}
+
 }  // namespace
 
 int main(int argc, char* const* argv) {
-  if (argc != 3 && argc != 4) {
+  if (argc != 4) {
     std::cerr << "usage: test_read_reco_fixture <fixture.root> "
-                 "<trackfits|wrappers|calo> [current]\n";
+                 "<trackfits|wrappers|calo> <vX.Y.Z|current>\n";
     return 64;
   }
   std::string const file = argv[1];
   std::string const ntuple = argv[2];
+  std::string const writer = argv[3];
   // `current`: the file was written by this build (the round-trip tests), so
   // every member must read back with its value — nothing is masked.
-  bool const current = argc == 4 && std::string(argv[3]) == "current";
-  if (argc == 4 && !current) {
-    std::cerr << "FAIL: unknown option '" << argv[3] << "'\n";
+  std::tuple<int, int, int> version{};
+  if (writer != "current" && !parseVersion(writer, version)) {
+    std::cerr << "FAIL: cannot parse version '" << writer << "'\n";
     return 64;
   }
+  bool const before_v070 =
+      writer != "current" && version < std::tuple<int, int, int>{0, 7, 0};
   if (ntuple != "trackfits" && ntuple != "wrappers" && ntuple != "calo") {
     std::cerr << "FAIL: unknown RNTuple '" << ntuple << "'\n";
     return 64;
@@ -117,14 +151,16 @@ int main(int argc, char* const* argv) {
   bool ok = false;
   if (ntuple == "trackfits") {
     ok = checkEntries(*reader, "trackFitResults",
-                      &SHiP::ref::makeTrackFitResults<>, current);
+                      &SHiP::ref::makeTrackFitResults<>, before_v070);
   } else if (ntuple == "wrappers") {
-    ok = checkEntries(*reader, "ubtHits", &SHiP::ref::makeUBTHits<>, current);
+    ok = checkEntries(*reader, "ubtHits", &SHiP::ref::makeUBTHits<>,
+                      before_v070);
   } else {
-    ok = checkEntries(*reader, "caloHits", &SHiP::ref::makeCaloHits<>, current);
+    ok = checkEntries(*reader, "caloHits", &SHiP::ref::makeCaloHits<>,
+                      before_v070);
   }
   std::cout << (ok ? "Compatibility read passed"
                    : "Compatibility read FAILED (see tests/data/README.md)")
-            << " for " << ntuple << '\n';
+            << " for " << ntuple << " (" << writer << ")\n";
   return ok ? 0 : 1;
 }

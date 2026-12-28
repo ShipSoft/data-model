@@ -14,7 +14,8 @@
 #   pixi run bash scripts/backfill_reference_files.sh
 #
 # Kept for provenance; releases from v0.5.0 on write their reference file at
-# release time via scripts/release.sh instead.
+# release time via scripts/release.sh instead, and releases after v0.7.0 their
+# reconstruction and CaloHit fixtures too.
 
 set -euo pipefail
 
@@ -55,7 +56,9 @@ for tag in v0.1.0 v0.2.0 v0.3.0 v0.4.0; do
     backfill write_reference "${tag}" "reference_${tag}.root"
 done
 
-for tag in v0.5.0 v0.6.0; do
+for tag in v0.5.0 v0.6.0 v0.7.0; do
     backfill write_reco_fixture "${tag}" "reco_fixture_${tag}.root"
 done
-backfill write_calo_fixture v0.6.0 calo_fixture_v0.6.0.root
+for tag in v0.6.0 v0.7.0; do
+    backfill write_calo_fixture "${tag}" "calo_fixture_${tag}.root"
+done
