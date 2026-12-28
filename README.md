@@ -57,6 +57,10 @@ until it is deliberately regenerated. See
 [`tests/data/README.md`](tests/data/README.md) for the policy and what to do
 when these tests fail.
 
+0.6.0 renamed the members, accessors and free functions to snake_case. See
+[`docs/upgrading-0.6.md`](docs/upgrading-0.6.md) for the full list of old and
+new names, and for what tools that read files without the library see.
+
 ## Dependencies
 
 - ROOT 6.42+ (Core, RIO), built with C++23 (`root_cxx_standard = "==23"` in
